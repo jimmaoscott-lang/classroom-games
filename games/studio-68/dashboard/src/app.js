@@ -1,7 +1,11 @@
-var DASH_VERSION = 'Dashboard 1';
+var DASH_VERSION = 'Dashboard 2';
 var D = null;                       // everything from dashLoad()
 var roster = [], rosterOrig = [];   // working copy and what the Sheet has
 var curPeriod = 'All';
+var curTeacher = '';                // owner's Roster filter: '' all, a name, or '(none)'
+var teachers = [], teachersOrig = []; // Teachers tab working copy (owner)
+function isOwner() { return D && D.role === 'owner'; }
+var ROSTER_KEYS = ['name', 'email', 'period', 'teacher', 'ra', 'et', 'rc'];
 var curTab = '';                    // question tab being edited
 var qs = [], qsOrig = [], qDeleted = 0;   // qs rows: {v: 8 cells, o: saved cells or null if new}
 var REP = null;
@@ -38,7 +42,7 @@ function bootError(msg) {
   bootStep('b2', 'bad');
   var e = $('bootErr'); e.classList.remove('hidden');
   e.innerHTML = '<b>The dashboard could not read your Sheet.</b><br>' + esc(msg) +
-    '<br><br>Most common fixes:<br>1. Make sure you are signed in to the Google account that owns the Sheet.<br>2. In Apps Script, check that Code.gs is Build 3 or newer and that you clicked Deploy > Manage deployments > Edit > New version after pasting it.<br>3. Reload this page.';
+    '<br><br>Most common fixes:<br>1. Make sure you are signed in to your school Google account (the one on the Teachers list, or the Sheet owner).<br>2. In Apps Script, check that Code.gs is Build 4 or newer and that you clicked Deploy > Manage deployments > Edit > New version after pasting it.<br>3. Reload this page.';
 }
 function start() {
   bootStep('b1', 'done');
@@ -51,18 +55,35 @@ function start() {
   }).catch(function (e) { bootError(e && e.message ? e.message : String(e)); });
 }
 function drawAll() {
-  $('ownerLine').textContent = D.owner;
+  var owner = isOwner();
+  document.body.classList.toggle('role-teacher', !owner);
+  $('whoLabel').textContent = owner ? 'Signed in as the Sheet owner' : 'Signed in as teacher: ' + D.teacher;
+  $('ownerLine').textContent = D.me || D.owner;
   $('verLine').textContent = DASH_VERSION + ' | Code.gs ' + D.version;
-  if (store('s68dashHideStart') !== '1') $('startCard').classList.remove('hidden');
+  document.querySelectorAll('#tabs button').forEach(function (b) { if (!owner && /^(sets|settings|teachers)$/.test(b.dataset.tab)) b.remove(); });
+  $('startList').innerHTML = owner
+    ? '<li><b>Teachers:</b> add the main history teacher of every class that plays, with their school email.</li>' +
+      '<li><b>Question Sets:</b> open at least one set so students can play it.</li>' +
+      '<li><b>Links:</b> copy the test link and try the game yourself.</li>' +
+      '<li><b>Links:</b> send the student link and the dashboard link to the teachers.</li>'
+    : '<li><b>Links:</b> copy the student link and post it in Google Classroom.</li>' +
+      '<li><b>Roster:</b> after students sign in, check their class periods and turn on accommodations.</li>' +
+      '<li><b>Reports:</b> see who has played and print Student Reports.</li>';
+  if (store('s68dashHideStart' + D.role) !== '1') $('startCard').classList.remove('hidden');
+  setTeachers(D.teachers || []);
   setRoster(D.roster);
-  renderSets();
-  if (D.sets.length) pickSet(D.sets[0].tab, true); else renderSet();
   renderTeksChoices();
-  renderSettings();
+  if (owner) {
+    renderSets();
+    if (D.sets.length) pickSet(D.sets[0].tab, true); else renderSet();
+    renderSettings();
+  } else {
+    $('dateLabel').textContent = D.settings.label;
+  }
   renderLinks();
-  renderGuide('a');
+  renderGuide(owner ? 'a' : 't');
 }
-function hideStart() { $('startCard').classList.add('hidden'); store('s68dashHideStart', '1'); }
+function hideStart() { $('startCard').classList.add('hidden'); store('s68dashHideStart' + D.role, '1'); }
 
 /* ---------- tabs ---------- */
 function showTab(t) {
@@ -85,9 +106,15 @@ function rosterDiff() {
   roster.forEach(function (s) {
     if (s.isNew) { n++; return; }
     var o = rosterOrig.filter(function (x) { return x.email === s.orig; })[0] || {};
-    ['name', 'email', 'period', 'ra', 'et', 'rc'].forEach(function (k) { if (String(s[k]) !== String(o[k])) n++; });
+    ROSTER_KEYS.forEach(function (k) { if (String(s[k]) !== String(o[k])) n++; });
   });
   return n;
+}
+function teacherDiff() {
+  if (!isOwner()) return 0;
+  var a = JSON.stringify(teachers.filter(function (t) { return t.name.trim() || t.email.trim(); }).map(function (t) { return [t.orig || '', t.name.trim(), t.email.trim().toLowerCase()]; }));
+  var b = JSON.stringify(teachersOrig.map(function (t) { return [t.name, t.name, t.email]; }));
+  return a === b ? 0 : 1;
 }
 function qDiff() {
   var n = qDeleted;
@@ -95,13 +122,13 @@ function qDiff() {
   return n;
 }
 function qsFrom(list) { return list.map(function (x) { return { v: x.slice(), o: x.slice() }; }); }
-function dirtyCount() { return rosterDiff() + qDiff(); }
+function dirtyCount() { return rosterDiff() + qDiff() + teacherDiff(); }
 function updateBar() {
   var n = dirtyCount();
   $('saveBar').style.display = n ? 'block' : 'none';
   $('saveCount').textContent = n + (n === 1 ? ' unsaved change' : ' unsaved changes');
 }
-function undoAll() { setRoster(rosterOrig.map(function (s) { var c = Object.assign({}, s); delete c.orig; return c; })); qs = qsFrom(qsOrig); qDeleted = 0; renderSet(); updateBar(); toast('Changes undone'); }
+function undoAll() { setRoster(rosterOrig.map(function (s) { var c = Object.assign({}, s); delete c.orig; return c; })); setTeachers(teachersOrig); qs = qsFrom(qsOrig); qDeleted = 0; if (isOwner()) renderSet(); updateBar(); toast('Changes undone'); }
 function saveAll(after) {
   var jobs = [];
   if (rosterDiff()) {
@@ -110,12 +137,18 @@ function saveAll(after) {
       if (s.isNew) ch.adds.push(s);
       else {
         var o = rosterOrig.filter(function (x) { return x.email === s.orig; })[0] || {};
-        if (['name', 'email', 'period', 'ra', 'et', 'rc'].some(function (k) { return String(s[k]) !== String(o[k]); })) ch.edits.push(s);
+        if (ROSTER_KEYS.some(function (k) { return String(s[k]) !== String(o[k]); })) ch.edits.push(s);
       }
     });
     jobs.push(call('dashSaveRoster', ch).then(function (r) {
       setRoster(r.roster);
       if (r.problems && r.problems.length) modal('<h2>Some changes were not saved</h2><p class="sub">' + r.problems.map(esc).join('<br>') + '</p><div class="row"><div class="spacer"></div><button class="btn main" onclick="closeModal()">OK</button></div>', true);
+    }));
+  }
+  if (teacherDiff()) {
+    jobs.push(call('dashSaveTeachers', teachers.map(function (t) { return { orig: t.orig || '', name: t.name, email: t.email }; })).then(function (r) {
+      if (!r.ok) { modal('<h2>The Teachers list was not saved</h2><p class="sub">' + r.problems.map(esc).join('<br>') + '</p><p class="sub">Fix the boxes and click Save changes again.</p><div class="row"><div class="spacer"></div><button class="btn main" onclick="closeModal()">OK</button></div>', true); return; }
+      setTeachers(r.teachers); if (r.roster) setRoster(r.roster);
     }));
   }
   if (qDiff()) {
@@ -136,10 +169,25 @@ function setRoster(list) {
   rosterOrig = list.map(function (s) { var c = Object.assign({}, s); c.orig = s.email; return c; });
   roster = rosterOrig.map(function (s) { return Object.assign({}, s); });
   D.roster = list;
-  renderChips(); renderRoster(); renderStudentPick(); updateBar();
+  renderTeacherFilters(); renderChips(); renderRoster(); renderStudentPick(); updateBar();
 }
+function teacherMatch(s) { return !isOwner() || !curTeacher || (curTeacher === '(none)' ? !s.teacher : s.teacher === curTeacher) || s.isNew; }
+function teacherOptions(cur, allLabel) {
+  var names = teachersOrig.map(function (t) { return t.name; });
+  if (cur && cur !== '(none)' && names.indexOf(cur) < 0) names.push(cur);
+  return (allLabel ? '<option value="">' + esc(allLabel) + '</option>' : '<option value="">(no teacher)</option>') +
+    names.map(function (n) { return '<option value="' + esc(n) + '"' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +
+    (allLabel ? '<option value="(none)"' + (cur === '(none)' ? ' selected' : '') + '>No teacher yet</option>' : '');
+}
+function renderTeacherFilters() {
+  if (!isOwner()) return;
+  $('rosterTeacher').innerHTML = teacherOptions(curTeacher, 'All teachers');
+  var rt = $('repTeacher').value;
+  $('repTeacher').innerHTML = teacherOptions(rt, 'All teachers');
+}
+$('rosterTeacher').onchange = function () { curTeacher = this.value; curPeriod = 'All'; renderChips(); renderRoster(); };
 function periodsList() {
-  var p = {}; roster.forEach(function (s) { if (s.period) p[s.period] = 1; });
+  var p = {}; roster.forEach(function (s) { if (s.period && teacherMatch(s)) p[s.period] = 1; });
   return Object.keys(p).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
 }
 function renderChips() {
@@ -149,36 +197,41 @@ function renderChips() {
 }
 $('periodChips').onclick = function (e) { var p = e.target.dataset.p; if (p) { curPeriod = p; renderChips(); renderRoster(); } };
 function renderRoster() {
-  var rows = roster.map(function (s, i) { return { s: s, i: i }; }).filter(function (o) { return curPeriod === 'All' || o.s.period === curPeriod || o.s.isNew; });
+  var rows = roster.map(function (s, i) { return { s: s, i: i }; }).filter(function (o) { return teacherMatch(o.s) && (curPeriod === 'All' || o.s.period === curPeriod || o.s.isNew); });
   rows.sort(function (a, b) { return String(a.s.period).localeCompare(String(b.s.period), undefined, { numeric: true }) || a.s.name.localeCompare(b.s.name); });
   $('rosterTable').querySelector('tbody').innerHTML = rows.map(function (o) {
     var s = o.s, i = o.i, base = rosterOrig.filter(function (x) { return x.email === s.orig; })[0] || {};
     function cls(k) { return !s.isNew && String(s[k]) !== String(base[k]) ? ' class="changed"' : ''; }
     function txt(k, w) { return '<td' + cls(k) + (w ? ' style="width:' + w + 'px"' : '') + '><input type="text" data-i="' + i + '" data-k="' + k + '" value="' + esc(s[k]) + '"></td>'; }
     function ck(k) { return '<td class="ck' + (!s.isNew && s[k] !== base[k] ? ' changed' : '') + '"><input type="checkbox" data-i="' + i + '" data-k="' + k + '"' + (s[k] ? ' checked' : '') + '></td>'; }
-    return '<tr' + (s.isNew ? ' class="newrow"' : '') + '>' + txt('name') + txt('email') + txt('period', 80) + ck('ra') + ck('et') + ck('rc') +
+    var tcell = isOwner() ? '<td' + cls('teacher') + '><select data-i="' + i + '" data-k="teacher">' + teacherOptions(s.teacher || '') + '</select></td>' : '';
+    return '<tr' + (s.isNew ? ' class="newrow"' : '') + '>' + txt('name') + txt('email') + tcell + txt('period', 80) + ck('ra') + ck('et') + ck('rc') +
       '<td>' + (s.code ? '<span class="code">' + esc(s.code) + '</span>' : '<span class="note">' + (s.isNew ? 'made when saved' : 'none yet') + '</span>') + '</td>' +
       '<td><button class="trash" data-rm="' + i + '">Remove</button></td></tr>';
   }).join('');
   var none = !rows.length;
   $('rosterWrap').classList.toggle('hidden', none);
   $('rosterEmpty').classList.toggle('hidden', !none);
-  $('rosterEmpty').innerHTML = roster.length ? '<b>No students in Period ' + esc(curPeriod) + '.</b>' : '<b>No students on the Roster yet.</b>Click "+ Add a student," or students are added on their own the first time they sign in to the game and pick a class period.';
+  $('rosterEmpty').innerHTML = roster.length ? '<b>No students match this filter.</b>' : '<b>No students on ' + (isOwner() ? 'the' : 'your') + ' Roster yet.</b>Click "+ Add a student," or students are added on their own the first time they sign in to the game and pick ' + (isOwner() ? 'their teacher and class period.' : 'you as their teacher.');
 }
-$('rosterTable').addEventListener('input', function (e) {
+function rosterEdit(e) {
   var t = e.target, i = t.dataset.i, k = t.dataset.k; if (i == null) return;
   roster[i][k] = t.type === 'checkbox' ? t.checked : t.value;
   var td = t.closest('td'), s = roster[i], base = rosterOrig.filter(function (x) { return x.email === s.orig; })[0] || {};
   if (!s.isNew) td.classList.toggle('changed', String(s[k]) !== String(base[k]));
   updateBar();
-});
+}
+$('rosterTable').addEventListener('input', rosterEdit);
+$('rosterTable').addEventListener('change', function (e) { if (e.target.tagName === 'SELECT') rosterEdit(e); });
 $('rosterTable').addEventListener('click', function (e) {
   var rm = e.target.dataset.rm; if (rm != null) removeStudent(Number(rm));
 });
 function addStudent() {
-  modal('<h2>Add a student</h2><p class="sub">Students are also added on their own the first time they sign in and pick a class period.</p>' +
+  var defT = curTeacher && curTeacher !== '(none)' ? curTeacher : '';
+  modal('<h2>Add a student</h2><p class="sub">Students are also added on their own the first time they sign in and pick ' + (isOwner() ? 'their teacher and class period.' : 'you as their teacher.') + '</p>' +
     '<label class="f">Student name</label><input class="big" id="nName" placeholder="First Last">' +
     '<label class="f">School email</label><input class="big" id="nEmail" placeholder="first.last@brazosportisd.net">' +
+    (isOwner() ? '<label class="f">Teacher</label><select class="big" id="nTeacher">' + teacherOptions(defT) + '</select>' : '') +
     '<label class="f">Class period</label><input class="big" id="nPer" placeholder="1" style="max-width:120px">' +
     '<label class="f">Accommodations</label><div class="row"><label><input type="checkbox" id="nRa"> Read aloud</label><label><input type="checkbox" id="nEt"> Extended time</label><label><input type="checkbox" id="nRc"> Reduced choices</label></div>' +
     '<p class="sub" id="nErr" style="color:var(--red)"></p>' +
@@ -188,14 +241,14 @@ function addStudentGo() {
   var em = $('nEmail').value.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { $('nErr').textContent = 'Type the student\'s school email.'; return; }
   if (roster.some(function (s) { return s.email === em; })) { $('nErr').textContent = 'That email is already on the Roster.'; return; }
-  roster.push({ isNew: true, orig: '', name: $('nName').value.trim(), email: em, period: $('nPer').value.trim(), ra: $('nRa').checked, et: $('nEt').checked, rc: $('nRc').checked, code: '' });
+  roster.push({ isNew: true, orig: '', name: $('nName').value.trim(), email: em, period: $('nPer').value.trim(), teacher: isOwner() ? $('nTeacher').value : D.teacher, ra: $('nRa').checked, et: $('nEt').checked, rc: $('nRc').checked, code: '' });
   closeModal(); renderRoster(); updateBar(); toast('Added. Click Save changes to put it in the Sheet.');
 }
 function removeStudent(i) {
   var s = roster[i];
   if (s.isNew) { roster.splice(i, 1); renderRoster(); updateBar(); return; }
   var nm = s.name || s.email;
-  confirmBox('Remove ' + nm + '?', 'This takes ' + esc(nm) + ' off the Roster right away. Answers already in Results stay, so old reports still work. If ' + esc(nm) + ' signs in again, the game will ask for a class period.', 'Remove', true, function () {
+  confirmBox('Remove ' + nm + '?', 'This takes ' + esc(nm) + ' off the Roster right away. Answers already in Results stay. If ' + esc(nm) + ' signs in again, the game will ask for a teacher and class period.', 'Remove', true, function () {
     busy(true);
     call('dashRemoveStudent', s.orig).then(function (r) {
       var pending = roster.filter(function (x) { return x.isNew; });
@@ -215,9 +268,9 @@ function makeCodes() {
   });
 }
 function showCards() {
-  var list = rosterOrig.filter(function (s) { return (curPeriod === 'All' || s.period === curPeriod) && s.code; });
+  var list = rosterOrig.filter(function (s) { return teacherMatch(s) && (curPeriod === 'All' || s.period === curPeriod) && s.code; });
   list.sort(function (a, b) { return String(a.period).localeCompare(String(b.period), undefined, { numeric: true }) || a.name.localeCompare(b.name); });
-  $('cards').innerHTML = list.map(function (s) { return '<div class="card"><div class="t">Studio \'68 backup code</div><div class="n">' + esc(s.name) + ' (Period ' + esc(s.period) + ')</div><div class="c">' + esc(s.code) + '</div><div class="s">Use only if Google sign-in does not work. Keep this card private.</div></div>'; }).join('') ||
+  $('cards').innerHTML = list.map(function (s) { return '<div class="card"><div class="t">Studio \'68 backup code</div><div class="n">' + esc(s.name) + ' (' + (s.teacher ? esc(s.teacher) + ', ' : '') + 'Period ' + esc(s.period) + ')</div><div class="c">' + esc(s.code) + '</div><div class="s">Use only if Google sign-in does not work. Keep this card private.</div></div>'; }).join('') ||
     '<div class="empty"><b>No codes to print' + (curPeriod === 'All' ? '' : ' for Period ' + esc(curPeriod)) + '.</b>Click "Make backup codes" first.</div>';
   $('cardsPanel').classList.remove('hidden'); $('cardsPanel').scrollIntoView({ behavior: 'smooth' });
 }
@@ -389,7 +442,7 @@ $('reportChips').onclick = function (e) {
 };
 function loadReports(force) {
   ['r-overview', 'r-teks', 'r-goals'].forEach(function (id) { $(id).innerHTML = '<p class="sub">Loading...</p>'; });
-  return call('dashReports').then(function (r) {
+  return call('dashReports', isOwner() ? $('repTeacher').value : '').then(function (r) {
     REP = r; $('dateLabel').textContent = r.dates;
     renderOverview(); renderTeks(); renderGoals();
     if (force) { loadStudent(); toast('Reports refreshed'); }
@@ -403,7 +456,7 @@ function renderOverview() {
     list.map(function (o) {
       if (!o.roster && !o.answered) return '';
       var fl = o.flags.reduce(function (a, f) { return a + f[1]; }, 0);
-      return '<div class="period"><h3>' + (o.period === '(no period)' ? 'No class period' : 'Period ' + esc(o.period)) + '</h3>' +
+      return '<div class="period"><h3>' + classLabel(o) + '</h3>' +
         '<div class="kpis"><div class="kpi"><b>' + o.played + ' of ' + o.roster + '</b><span>Students played</span></div>' +
         '<div class="kpi"><b>' + (o.pct == null ? '-' : o.pct + '%') + '</b><span>Class % correct</span>' + (o.pct == null ? '' : '<div style="margin-top:6px"><span class="barbox" style="display:block;width:100%;background:rgba(255,255,255,.08);border-radius:6px"><span class="bar ' + color(o.pct) + '" style="display:block;width:' + Math.max(2, o.pct) + '%"></span></span></div>') + '</div>' +
         '<div class="kpi"><b>' + o.answered + '</b><span>Questions answered</span></div><div class="kpi"><b>' + fl + '</b><span>Guess-flagged</span></div></div>' +
@@ -412,10 +465,19 @@ function renderOverview() {
         '<p style="margin-bottom:4px"><b>Most-missed questions:</b></p>' + (o.missed.length ? '<ol class="missed">' + o.missed.map(function (m) { return '<li>' + esc(m[0]) + ' <span style="color:var(--muted)">(missed ' + m[1] + ' of ' + m[2] + ')</span></li>'; }).join('') + '</ol>' : '<p style="color:var(--muted)">None yet</p>') + '</div>';
     }).join('');
 }
+function classLabel(o) {
+  var p = o.p || o.period;
+  var per = p === '(no period)' ? 'No class period' : 'Period ' + esc(p);
+  return o.teacher && (isOwner() && !REP.filter) ? esc(o.teacher) + ', ' + per : per;
+}
+function keyLabel(k) {
+  var m = String(k).match(/^(.*), Period (.*)$/);
+  return classLabel(m ? { teacher: m[1], p: m[2] } : { teacher: '', p: k });
+}
 function renderTeks() {
   var P = REP.teksPeriods;
-  $('r-teks').innerHTML = '<h2>Progress by TEKS</h2><p class="sub">How each class period is doing on every TEKS practiced. Guesses left out. "(no TEKS)" means the question had a blank TEKS cell.</p>' +
-    (REP.teks.length ? '<div class="tablewrap"><table><thead><tr><th>TEKS</th>' + P.map(function (p) { return '<th>Period ' + esc(p) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+  $('r-teks').innerHTML = '<h2>Progress by TEKS</h2><p class="sub">How each class is doing on every TEKS practiced. Guesses left out. "(no TEKS)" means the question had a blank TEKS cell.</p>' +
+    (REP.teks.length ? '<div class="tablewrap"><table><thead><tr><th>TEKS</th>' + P.map(function (p) { return '<th>' + keyLabel(p) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       REP.teks.map(function (t) {
         var info = (D.teks || []).filter(function (x) { return x.code === t.teks; })[0];
         return '<tr><td><b>' + esc(t.teks) + '</b>' + (info && info.text ? '<div class="qtag">' + esc(info.text) + '</div>' : '') + '</td>' + t.cells.map(function (c) { return '<td>' + (c ? pctCell(c.pct) + '<div class="qtag">' + c.answered + ' answers</div>' : '<span class="note">not practiced</span>') + '</td>'; }).join('') + '</tr>';
@@ -447,8 +509,8 @@ function addGoalGo() {
 }
 function renderStudentPick() {
   var keep = $('srPick').value;
-  var list = rosterOrig.slice().sort(function (a, b) { return String(a.period).localeCompare(String(b.period), undefined, { numeric: true }) || a.name.localeCompare(b.name); });
-  $('srPick').innerHTML = list.map(function (s) { return '<option value="' + esc(s.email) + '">' + esc((s.period || '?') + ' - ' + (s.name || s.email)) + '</option>'; }).join('');
+  var list = rosterOrig.slice().sort(function (a, b) { return String(a.teacher || '').localeCompare(String(b.teacher || '')) || String(a.period).localeCompare(String(b.period), undefined, { numeric: true }) || a.name.localeCompare(b.name); });
+  $('srPick').innerHTML = list.map(function (s) { return '<option value="' + esc(s.email) + '">' + esc((isOwner() && s.teacher ? s.teacher + ' - ' : '') + (s.period || '?') + ' - ' + (s.name || s.email)) + '</option>'; }).join('');
   if (keep) $('srPick').value = keep;
 }
 function loadStudent() {
@@ -459,7 +521,7 @@ function loadStudent() {
     if (!r.ok) { $('printArea').innerHTML = '<div class="empty"><b>' + esc(r.error) + '</b></div>'; return; }
     var acc = r.rosterAccom.length ? r.rosterAccom.join(', ') : 'None';
     $('printArea').innerHTML = '<div class="sr"><h1>STUDIO \'68 STUDENT REPORT</h1>' +
-      '<div class="meta"><span><b>Name:</b> ' + esc(r.name) + '</span><span><b>Class period:</b> ' + esc(r.period || '-') + '</span><span><b>Dates:</b> ' + esc(r.dates) + '</span><span><b>Report made:</b> ' + esc(r.made) + '</span></div>' +
+      '<div class="meta"><span><b>Name:</b> ' + esc(r.name) + '</span><span><b>Class period:</b> ' + esc(r.period || '-') + '</span>' + (r.teacher ? '<span><b>Teacher:</b> ' + esc(r.teacher) + '</span>' : '') + '<span><b>Dates:</b> ' + esc(r.dates) + '</span><span><b>Report made:</b> ' + esc(r.made) + '</span></div>' +
       '<div class="meta"><span><b>Accommodations on Roster:</b> ' + esc(acc) + '</span></div>' +
       '<h4>TOTALS</h4><table><tr><td>Questions answered</td><td><b>' + r.answered + '</b></td><td>% correct (guesses left out)</td><td>' + pctCell(r.pct) + '</td></tr>' +
       '<tr><td>Highest difficulty</td><td><b>' + esc(r.best) + '</b></td><td>Days played</td><td><b>' + r.days + '</b></td></tr>' +
@@ -519,6 +581,46 @@ $('radioListBody').addEventListener('click', function (e) {
   call('dashHideSong', Number(sw.dataset.row), hide).then(function (r) { if (!r.ok) throw new Error(r.error); sw.classList.toggle('on', !hide); sw.lastChild.textContent = hide ? 'Hidden' : 'Shown'; toast(hide ? 'Song hidden' : 'Song shown'); }).catch(fail);
 });
 
+/* ---------- teachers list (owner) ---------- */
+function setTeachers(list) {
+  teachersOrig = (list || []).map(function (t) { return { name: t.name, email: t.email, count: t.count || 0 }; });
+  teachers = teachersOrig.map(function (t) { return { orig: t.name, name: t.name, email: t.email, count: t.count }; });
+  D.teachers = list;
+  renderTeachers(); renderTeacherFilters(); if (roster.length) renderRoster(); updateBar();
+}
+function renderTeachers() {
+  if (!isOwner()) return;
+  var tb = $('teachersTable').querySelector('tbody');
+  tb.innerHTML = teachers.map(function (t, i) {
+    var o = teachersOrig.filter(function (x) { return x.name === t.orig; })[0];
+    function cls(k) { return !o || String(t[k]) !== String(o[k]) ? ' class="changed"' : ''; }
+    return '<tr' + (!o ? ' class="newrow"' : '') + '><td' + cls('name') + '><input type="text" data-ti="' + i + '" data-k="name" placeholder="Ms. Lopez" value="' + esc(t.name) + '"></td>' +
+      '<td' + cls('email') + '><input type="text" data-ti="' + i + '" data-k="email" placeholder="first.last@brazosportisd.net" value="' + esc(t.email) + '"></td>' +
+      '<td>' + (o ? t.count : '<span class="note">new</span>') + '</td><td><button class="trash" data-trm="' + i + '">Remove</button></td></tr>';
+  }).join('');
+  $('teachersWrap').classList.toggle('hidden', !teachers.length);
+  $('teachersEmpty').classList.toggle('hidden', !!teachers.length);
+}
+$('teachersTable').addEventListener('input', function (e) {
+  var t = e.target, i = t.dataset.ti, k = t.dataset.k; if (i == null) return;
+  teachers[i][k] = t.value;
+  var o = teachersOrig.filter(function (x) { return x.name === teachers[i].orig; })[0];
+  t.closest('td').classList.toggle('changed', !o || String(o[k]) !== t.value);
+  updateBar();
+});
+$('teachersTable').addEventListener('click', function (e) {
+  var i = e.target.dataset.trm; if (i == null) return;
+  var t = teachers[Number(i)];
+  if (!t.orig) { teachers.splice(Number(i), 1); renderTeachers(); updateBar(); return; }
+  confirmBox('Remove ' + (t.name || 'this teacher') + '?', esc(t.name) + ' will not be able to open the dashboard' + (t.count ? ', and new students cannot pick them. Their ' + t.count + ' student' + (t.count === 1 ? '' : 's') + ' keep "' + esc(t.name) + '" on the Roster until you change it.' : '.') + ' The change happens when you click Save changes.', 'Remove', true, function () {
+    teachers.splice(Number(i), 1); renderTeachers(); updateBar(); toast('Removed. Click Save changes.');
+  });
+});
+function addTeacher() {
+  teachers.push({ orig: '', name: '', email: '', count: 0 }); renderTeachers();
+  var rows = $('teachersTable').querySelectorAll('tbody tr'); rows[rows.length - 1].querySelector('input').focus(); updateBar();
+}
+
 /* ---------- links ---------- */
 function linkBox(id, url, label) {
   return '<div class="linkbox"><input class="big" id="' + id + '" readonly value="' + esc(url) + '" style="flex:1;min-width:240px;font-size:13px;color:var(--teal)"><button class="btn teal" onclick="copyLink(\'' + id + '\',\'' + label + '\')">Copy</button></div>';
@@ -531,14 +633,21 @@ function copyLink(id, label) {
 }
 function renderLinks() {
   var u = D.url;
+  if (!u && !isOwner()) { $('linksBody').innerHTML = '<div class="panel"><h2>Links</h2><div class="empty"><b>The game link is not set up yet.</b>Ask Mr. Scott for the student link.</div></div>'; return; }
   if (!u) {
     $('linksBody').innerHTML = '<div class="panel"><h2>Links</h2><div class="empty"><b>The web app link is not known yet.</b>Paste it below. It is the Web app URL Google showed after Deploy, ending in /exec.</div>' + fixLink() + '</div>';
+    return;
+  }
+  if (!isOwner()) {
+    $('linksBody').innerHTML =
+      '<div class="panel"><h2>Student link</h2><p class="sub">Give this link to your students. Post it in Google Classroom, put it on a Google Site, or share it any other way. Students sign in with their school Google account and pick you as their teacher the first time.</p>' + linkBox('lStudent', u, 'Student link') + '</div>' +
+      '<div class="panel"><h2>This dashboard</h2><p class="sub">Bookmark this so you can come back. It shows only your students.</p>' + linkBox('lDash', u + '?teacher=1', 'Dashboard link') + '</div>';
     return;
   }
   $('linksBody').innerHTML =
     '<div class="panel"><h2>Student link</h2><p class="sub">Give this link to students. Post it in Google Classroom, put it on a Google Site, or share it any other way. Students sign in with their school Google account.</p>' + linkBox('lStudent', u, 'Student link') + '</div>' +
     '<div class="panel"><h2>Test link (only for you)</h2><p class="sub">Opens the newest version of the game so you can try changes before students see them. Do not give this link to students.</p>' + linkBox('lTest', u + '?test=1', 'Test link') + '</div>' +
-    '<div class="panel"><h2>This dashboard</h2><p class="sub">Bookmark this so you can come back. Only the Sheet owner can open it.</p>' + linkBox('lDash', u + '?teacher=1', 'Dashboard link') + '</div>' +
+    '<div class="panel"><h2>Dashboard link (for you and the teachers)</h2><p class="sub">Bookmark this so you can come back. Send it to the teachers on the Teachers tab: they sign in with their school account and see only their own students. Anyone else sees "This page is for the teacher only."</p>' + linkBox('lDash', u + '?teacher=1', 'Dashboard link') + '</div>' +
     '<div class="panel"><h3>Link looks wrong?</h3><p class="sub">If a link above does not open the game, paste the Web app URL from Apps Script (Deploy > Manage deployments) here.</p>' + fixLink() + '</div>';
 }
 function fixLink() { return '<div class="row"><input class="big" id="fixUrl" placeholder="https://script.google.com/.../exec" style="flex:1;min-width:260px"><button class="btn teal" onclick="saveLink()">Save link</button></div>'; }

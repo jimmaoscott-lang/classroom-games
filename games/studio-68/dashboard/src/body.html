@@ -9,6 +9,9 @@
 .note{font-size:13px;color:var(--muted)}
 .qtag{font-size:12px;color:var(--muted)}
 input.teks{min-width:150px}
+body.role-teacher .ownerOnly{display:none!important}
+#tab-teachers .tip{background:rgba(255,210,63,.12);border-left:4px solid var(--mustard);padding:10px 14px;border-radius:8px;line-height:1.5;font-size:14px}
+td select option{color:#222}
 @media print{
   body.print-cards #printArea{display:none}
   body.print-cards #cards,body.print-cards #cards *{visibility:visible}
@@ -20,7 +23,7 @@ input.teks{min-width:150px}
   <header class="top">
     <div class="vinyl"></div>
     <div><h1>Studio '68 Teacher Dashboard</h1><div class="note" id="verLine"></div></div>
-    <div class="who">Signed in as the Sheet owner<br><b id="ownerLine"></b></div>
+    <div class="who"><span id="whoLabel">Signed in as the Sheet owner</span><br><b id="ownerLine"></b></div>
   </header>
 
   <div id="boot">
@@ -35,6 +38,7 @@ input.teks{min-width:150px}
     <button data-tab="sets">Question Sets</button>
     <button data-tab="reports">Reports</button>
     <button data-tab="settings">Settings</button>
+    <button data-tab="teachers">Teachers</button>
     <button data-tab="links">Links</button>
     <button data-tab="guide">User Guide</button>
   </nav>
@@ -42,12 +46,7 @@ input.teks{min-width:150px}
   <div class="panel start hidden" id="startCard">
     <h2>Start here</h2>
     <p class="sub" style="margin-bottom:4px">New to Studio '68? Do these in order. Each one takes a minute or two.</p>
-    <ol>
-      <li><b>Roster:</b> add your students, or check the ones already there. Turn on accommodations.</li>
-      <li><b>Question Sets:</b> open at least one set so students can play it.</li>
-      <li><b>Links:</b> copy the test link and try the game yourself.</li>
-      <li><b>Links:</b> copy the student link and post it in Google Classroom.</li>
-    </ol>
+    <ol id="startList"></ol>
     <div class="row"><button class="btn teal" onclick="showTab('guide')">Open the User Guide</button><button class="btn" onclick="hideStart()">Got it, hide this</button></div>
   </div>
 
@@ -60,6 +59,8 @@ input.teks{min-width:150px}
         <button class="btn main" onclick="addStudent()">+ Add a student</button>
       </div>
       <div class="row" style="margin-bottom:12px">
+        <span class="ownerOnly" style="font-size:13px;color:var(--muted);font-weight:800">Teacher:</span>
+        <select class="big ownerOnly" id="rosterTeacher" style="width:auto;min-width:160px;padding:6px 10px"></select>
         <span style="font-size:13px;color:var(--muted);font-weight:800">Class period:</span>
         <div class="chips" id="periodChips"></div>
         <div class="spacer"></div>
@@ -67,7 +68,7 @@ input.teks{min-width:150px}
         <button class="btn small" onclick="showCards()">Print code cards</button>
       </div>
       <div class="tablewrap" id="rosterWrap"><table id="rosterTable">
-        <thead><tr><th>Student name</th><th>School email</th><th>Period</th><th title="Questions and choices are read out loud">Read aloud</th><th title="More time before guess checks; highway starts on Slow">Extended time</th><th title="Fewer answer choices">Reduced choices</th><th>Backup code</th><th></th></tr></thead>
+        <thead><tr><th>Student name</th><th>School email</th><th class="ownerOnly" style="min-width:150px" title="The class's main teacher. Students pick this when they first sign in.">Teacher</th><th>Period</th><th title="Questions and choices are read out loud">Read aloud</th><th title="More time before guess checks; highway starts on Slow">Extended time</th><th title="Fewer answer choices">Reduced choices</th><th>Backup code</th><th></th></tr></thead>
         <tbody></tbody>
       </table></div>
       <div id="rosterEmpty" class="empty hidden" style="margin-top:12px"></div>
@@ -122,7 +123,9 @@ input.teks{min-width:150px}
           <button class="chip" data-r="goals">IEP goal TEKS</button>
         </div>
         <div class="spacer"></div>
-        <span style="font-size:13px;color:var(--muted)">Dates: <b style="color:var(--text)" id="dateLabel"></b> (change in Settings)</span>
+        <span class="ownerOnly" style="font-size:13px;color:var(--muted);font-weight:800">Teacher:</span>
+        <select class="big ownerOnly" id="repTeacher" style="width:auto;min-width:160px;padding:6px 10px" onchange="REP=null;loadReports(false)"></select>
+        <span style="font-size:13px;color:var(--muted)">Dates: <b style="color:var(--text)" id="dateLabel"></b> <span class="ownerOnly">(change in Settings)</span></span>
         <button class="btn small teal" onclick="loadReports(true)">Refresh</button>
       </div>
     </div>
@@ -160,6 +163,23 @@ input.teks{min-width:150px}
       <h2 style="color:var(--red)">New season</h2>
       <p class="sub">Every student starts over: 0 gold records, only the Folk pack, no saved songs or stage names, and an empty Radio. Before emptying, the Saves and Radio tabs are copied into archive tabs in your Sheet. <b>The Roster, question sets, and every answer in Results are kept, so reports still work.</b></p>
       <button class="btn danger" onclick="newSeason()">Start a new season...</button>
+    </div>
+  </section>
+
+  <!-- TEACHERS (owner only) -->
+  <section id="tab-teachers" class="hidden">
+    <div class="panel">
+      <div class="row">
+        <div><h2>Teachers</h2><p class="sub">Students pick a name from this list the first time they sign in ("Who is your history teacher?"). Each teacher on the list can open this dashboard with the dashboard link and sees only their own students. Changed boxes turn yellow until you click <b>Save changes</b>.</p></div>
+        <div class="spacer"></div>
+        <button class="btn main" onclick="addTeacher()">+ Add a teacher</button>
+      </div>
+      <div class="tablewrap" id="teachersWrap"><table id="teachersTable">
+        <thead><tr><th>Name students see</th><th>School email (signs in to the dashboard)</th><th>Students</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div id="teachersEmpty" class="empty hidden" style="margin-top:12px"><b>No teachers on the list yet.</b>Until you add one, students only pick a class period, like before. Add the main history teacher of every class that plays.</div>
+      <div class="tip" style="margin-top:14px">Renaming a teacher here also changes the Teacher box for all of their students. Removing a teacher locks them out of the dashboard; their students keep the old name until you change it on the Roster.</div>
     </div>
   </section>
 

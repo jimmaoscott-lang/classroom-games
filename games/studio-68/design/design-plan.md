@@ -106,7 +106,7 @@ Built on `main` (Code.gs Build 3 + `dashboard/`), not pasted or deployed yet. Mo
 - Extras: hide/show Radio songs; "+ Add a goal TEKS."
 - Security: every dash...() function starts with requireOwner_(). Teacher menu functions require the owner or a Sheet editor (closes a Build 2 hole where students could call them).
 
-## 12. One Sheet, many teachers (decided Dec 1, 2026; NOT built yet)
+## 12. One Sheet, many teachers (decided Dec 1, 2026; built on `main` as Code.gs Build 4 + game Build 1.7 + Dashboard 2, NOT pasted yet)
 Replaces "each teacher makes their own copy."
 - Mr. Scott's Sheet is the only Sheet. One student link for everyone. Only Mr. Scott makes and publishes question sets.
 - New **Teachers** tab (managed in the dashboard, owner only): Name students see (e.g. "Ms. Lopez") | School email.
@@ -118,3 +118,12 @@ Replaces "each teacher makes their own copy."
   - Anyone else (students): "This page is for the teacher only."
 - Server rule: every dash function checks role; teacher calls are filtered and refused for students outside their list.
 - User Guide must be rewritten for this (setup is Mr. Scott only; teachers just get the dashboard link).
+
+### Built details (Dec 1, 2026)
+- Teacher is Roster column I (existing columns unchanged). "Set up tabs" adds the heading and the Teachers tab.
+- Roster stores the teacher's name as students see it. Renaming a teacher on the Teachers tab renames it on every Roster row.
+- "My teacher isn't listed": the student keeps playing with a blank Teacher and is asked again at each sign-in until they pick one. Backup-code sign-ins are not asked.
+- An empty Teachers tab keeps the old period-only sign-in.
+- Other teachers get no access to the Sheet itself (only the owner is an editor). The Studio 68 menu is owner only.
+- Reports group classes by teacher + period ("Ms. Lopez, Period 2"); the Sheet's Class Overview tab does too.
+- Teachers see report dates but only the owner changes them.

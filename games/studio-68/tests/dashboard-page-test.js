@@ -19,8 +19,8 @@ const page_url='file://'+path.join(__dirname,'../dashboard/index.html');
  }
  // 1. a student opening the page file gets the error on screen, never the data
  let {p,errs}=await open('student.one@x');
- await p.waitForSelector('#bootErr:not(.hidden)');const msg=await p.textContent('#bootErr');assert(/Only the teacher who owns/.test(msg),msg);
- assert(await p.isHidden('#app'));console.log('student: page shows owner-only error, no data');await p.close();
+ await p.waitForSelector('#bootErr:not(.hidden)');const msg=await p.textContent('#bootErr');assert(/Only a teacher on this game/.test(msg),msg);
+ assert(await p.isHidden('#app'));console.log('student: page shows teacher-only error, no data');await p.close();
 
  // 2. owner
  ({p,errs}=await open('teacher@x'));
@@ -86,10 +86,59 @@ const page_url='file://'+path.join(__dirname,'../dashboard/index.html');
  await p.click('text=Start a new season...');assert(await p.isDisabled('#nsGo'));await p.fill('#nsWord','new season');await p.click('#nsGo');await p.waitForTimeout(150);
  await p.click('text=See and hide shared songs');await p.waitForSelector('#radioListBody .empty');
  await p.click('[data-tab=links]');assert(/exec\?test=1/.test(await p.inputValue('#lTest')));assert(/exec\?teacher=1/.test(await p.inputValue('#lDash')));
- await p.click('[data-tab=guide]');for(const k of 'abcdefg'){await p.click(`#toc button:nth-of-type(${'abcdefg'.indexOf(k)+1})`);assert((await p.textContent('#guideBody')).length>400,'guide '+k);}
+ await p.click('[data-tab=guide]');assert.equal(await p.locator('#toc button').count(),8,'owner guide has 8 sections');
+ for(let i=1;i<=8;i++){await p.click(`#toc button:nth-of-type(${i})`);assert((await p.textContent('#guideBody')).length>400,'guide '+i);}
+ assert(!/Make a copy/.test(await p.evaluate(()=>GUIDE.map(g=>g[2]).join(' '))),'no copy-the-Sheet steps left');
  await p.screenshot({path:SHOTS+'/6-guide.png',fullPage:true});
  console.log('settings, links, guide ok');
+
+ // 6. owner: Teachers tab, Teacher column on Roster, Teacher filter on Reports
+ await p.click('[data-tab=teachers]');assert(await p.isVisible('#teachersEmpty'));
+ await p.click('text=+ Add a teacher');await p.fill('#teachersTable tbody tr:nth-child(1) input[data-k=name]','Ms. Lopez');await p.fill('#teachersTable tbody tr:nth-child(1) input[data-k=email]','Lopez@x.org');
+ await p.click('text=+ Add a teacher');await p.fill('#teachersTable tbody tr:nth-child(2) input[data-k=name]','Mr. Reed');await p.fill('#teachersTable tbody tr:nth-child(2) input[data-k=email]','reed@x.org');
+ assert(await p.isVisible('#saveBar'));await p.screenshot({path:SHOTS+'/7-teachers.png',fullPage:true});
+ await p.click('#saveBtn');await p.waitForTimeout(250);assert.deepEqual(E.readTeachers_().map(t=>t.email),['lopez@x.org','reed@x.org']);assert(await p.isHidden('#saveBar'));
+ // bad row refused
+ await p.click('text=+ Add a teacher');await p.fill('#teachersTable tbody tr:nth-child(3) input[data-k=name]','No Email');await p.click('#saveBtn');await p.waitForSelector('#modalBack[style*=flex]');
+ assert(/not saved/.test(await p.textContent('#modal')));await p.click('#modal >> text=OK');await p.click('text=Undo changes');assert.equal(E.readTeachers_().length,2);
+ await p.click('[data-tab=roster]');assert(await p.isVisible('#rosterTable th:has-text("Teacher")'));
+ await p.selectOption('#rosterTable tbody tr:has(input[value="avery.example@x"]) select[data-k=teacher]','Ms. Lopez');
+ await p.selectOption('#rosterTable tbody tr:has(input[value="jordan.sample@x"]) select[data-k=teacher]','Ms. Lopez');
+ await p.selectOption('#rosterTable tbody tr:has(input[value="casey.demo@x"]) select[data-k=teacher]','Mr. Reed');
+ assert.equal(await p.textContent('#saveCount'),'3 unsaved changes');await p.click('#saveBtn');await p.waitForTimeout(250);
+ assert.equal(E.readRoster_()['avery.example@x'].teacher,'Ms. Lopez');assert.equal(E.readRoster_()['casey.demo@x'].teacher,'Mr. Reed');
+ await p.selectOption('#rosterTeacher','Mr. Reed');assert.equal(await p.locator('#rosterTable tbody tr').count(),1);
+ await p.selectOption('#rosterTeacher','');assert.equal(await p.locator('#rosterTable tbody tr').count(),3);
+ await p.screenshot({path:SHOTS+'/8-roster-teachers.png',fullPage:true});
+ await p.click('[data-tab=reports]');await p.click('text=Refresh');await p.waitForTimeout(300);
+ assert(/Ms. Lopez, Period 1/.test(await p.textContent('#r-overview'))&&/Mr. Reed, Period 5/.test(await p.textContent('#r-overview')));
+ await p.selectOption('#repTeacher','Mr. Reed');await p.waitForTimeout(300);const ro=await p.textContent('#r-overview');assert(/Period 5/.test(ro)&&!/Period 1/.test(ro)&&!/Lopez/.test(ro),'Teacher filter on reports');
+ await p.screenshot({path:SHOTS+'/9-reports-filter.png',fullPage:true});
+ console.log('owner: Teachers list saved (bad row refused), Teacher column on Roster, Roster and Reports Teacher filters ok');
  assert.deepEqual(errs,[],'page errors: '+errs.join('; '));
+
+ // 7. a teacher (Ms. Lopez): same page, only her students, owner tabs gone
+ const T=await open('lopez@x.org');const tp=T.p;
+ await tp.waitForSelector('#app:not(.hidden)');
+ assert.deepEqual(await tp.$$eval('#tabs button',bs=>bs.map(b=>b.dataset.tab)),['roster','reports','links','guide'],'teacher tabs');
+ assert(/Signed in as teacher: Ms. Lopez/.test(await tp.textContent('header')));
+ assert.equal(await tp.locator('#rosterTable tbody tr').count(),2,'two Lopez students');assert(!/Casey/.test(await tp.textContent('#rosterTable')));
+ assert(await tp.isHidden('#rosterTable th:has-text("Teacher")'));assert(await tp.isHidden('#rosterTeacher'));
+ await tp.screenshot({path:SHOTS+'/10-teacher-roster.png',fullPage:true});
+ await tp.click('#rosterTable tbody tr:nth-child(1) input[data-k=et]');await tp.click('#saveBtn');await tp.waitForTimeout(250);
+ await tp.click('text=+ Add a student');assert(await tp.isHidden('#nTeacher').catch(()=>true));await tp.fill('#nName','Sam Newkid');await tp.fill('#nEmail','sam.newkid@x.org');await tp.fill('#nPer','2');await tp.click('#modal >> text=Add to the list');
+ await tp.click('#saveBtn');await tp.waitForTimeout(250);assert.equal(E.readRoster_()['sam.newkid@x.org'].teacher,'Ms. Lopez','teacher\'s new student gets her name');
+ await tp.click('[data-tab=reports]');await tp.waitForSelector('#r-overview .kpi');const tr=await tp.textContent('#r-overview');
+ assert(/Period 1/.test(tr)&&!/Period 5/.test(tr)&&!/Casey/.test(tr),'teacher reports only hers');assert(await tp.isHidden('#repTeacher'));
+ await tp.click('[data-r=student]');await tp.waitForSelector('#printArea .sr');assert.equal(await tp.locator('#srPick option').count(),3);assert(/Teacher:/.test(await tp.textContent('#printArea')));
+ await tp.screenshot({path:SHOTS+'/11-teacher-report.png',fullPage:true});
+ await tp.click('[data-tab=links]');assert.equal(await tp.locator('#linksBody input').count(),2,'student link and dashboard link only');assert(!/test=1/.test(await tp.textContent('#linksBody')+await tp.inputValue('#lStudent')));
+ await tp.click('[data-tab=guide]');assert.equal(await tp.locator('#toc button').count(),5,'teacher guide sections');assert(/Getting started/.test(await tp.textContent('#guideBody')));
+ const tg=await tp.textContent('#toc');assert(!/owner only/.test(tg));
+ await tp.screenshot({path:SHOTS+'/12-teacher-guide.png',fullPage:true});
+ assert.deepEqual(T.errs,[],'teacher page errors: '+T.errs.join('; '));
+ console.log('teacher: 4 tabs, only her students, add keeps her name, reports filtered, 2 links, 5 guide sections ok');
+ await tp.close();
  // narrow screen check
  await p.setViewportSize({width:400,height:800});await p.click('[data-tab=roster]');const w=await p.evaluate(()=>document.documentElement.scrollWidth);assert(w<=410,'no sideways scroll at 400px, got '+w);
  console.log('ALL DASHBOARD PAGE TESTS PASSED');await b.close();

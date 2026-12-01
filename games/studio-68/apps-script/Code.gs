@@ -1,6 +1,8 @@
 /**
  * STUDIO '68 - Guitar Hero style review game
- * Code.gs  |  Build 3 (adds the teacher dashboard: web app link + ?teacher=1, owner only)
+ * Code.gs  |  Build 4 (one Sheet, many teachers: Teachers tab, Teacher column on the Roster,
+ *                      teacher sign-in picker, Radio by teacher + period, dashboard roles)
+ *            Build 3 added the teacher dashboard (web app link + ?teacher=1).
  *
  * Built from The Exiled Crown's reporting system (shared/reporting/exiled-crown-Code.gs.reference).
  * - Serves the game page from GitHub (live branch for students, ?test=1 for main)
@@ -11,7 +13,7 @@
  * - Teacher menu "Studio 68": Set up tabs, Update reports, Make student report, backup codes, Radio on/off, New season
  */
 
-var GAME_VERSION = 'Build 3';
+var GAME_VERSION = 'Build 4';
 
 // The game page loads straight from GitHub, so new builds need no pasting.
 //   Student link:       .../exec          -> the "live" branch
@@ -29,7 +31,9 @@ var AUDIO_BASE_URLS = [
 ];
 
 var ROSTER_HEADERS = ['School email', 'Student name', 'Class period', 'Read aloud', 'Extended time',
-  'Reduced choices', 'Notes', 'Backup code'];
+  'Reduced choices', 'Notes', 'Backup code', 'Teacher'];
+var ROSTER_TEACHER_COL = 9;   // column I: the class's main teacher, as students see the name
+var TEACHERS_HEADERS = ['Name students see', 'School email'];
 var SETS_HEADERS = ['Set number', 'Set name', 'Question tab', 'Open?'];
 var QUESTION_HEADERS = ['Question', 'Correct answer', 'Wrong answer 1', 'Wrong answer 2', 'Wrong answer 3',
   'Wrong answer 4', 'Resource tag', 'TEKS'];
@@ -119,6 +123,7 @@ function getStartupData() {
     sets: readSets_(),
     save: readSave_(email),
     radioOpen: radioOpen_(),
+    teachers: readTeachers_().map(function (t) { return t.name; }),
     audioBases: AUDIO_BASE_URLS,
     version: GAME_VERSION
   };
@@ -144,7 +149,8 @@ function setupTabs() {
     if (!ss.getSheetByName(name)) made.push(name);
     return getOrMakeSheet_(name, headers);
   }
-  ensure('Roster', ROSTER_HEADERS);
+  ensureRosterTeacherCol_(ensure('Roster', ROSTER_HEADERS));
+  ensure('Teachers', TEACHERS_HEADERS);
   var sets = ensure('Sets', SETS_HEADERS);
   var sampleIsNew = !ss.getSheetByName(SAMPLE_TAB);
   var sample = ensure(SAMPLE_TAB, QUESTION_HEADERS);
@@ -210,7 +216,8 @@ function readRoster_() {
       readAloud: yes_(r[3]),
       extended: yes_(r[4]),
       reduced: yes_(r[5]),
-      code: String(r[7] || '').trim().toUpperCase()
+      code: String(r[7] || '').trim().toUpperCase(),
+      teacher: String(r[8] || '').trim()
     };
     // An Exiled Crown character name in column G still counts if the boxes are blank
     var c = String(r[6] || '').trim().toLowerCase();
@@ -230,6 +237,7 @@ function publicStudent_(s) {
     onRoster: !!s.email,
     name: s.name || '',
     period: s.period || '',
+    teacher: s.teacher || '',
     readAloud: !!s.readAloud,
     extended: !!s.extended,
     reduced: !!s.reduced
@@ -248,16 +256,20 @@ function yes_(v) {
   return t === 'yes' || t === 'y' || t === 'true' || t === 'x';
 }
 
-/** A student who is not on the Roster (or has no class period) picks a period 1-8. */
-function registerStudent(period) {
+/** A student who is not on the Roster (or has no class period) picks a teacher, then a period 1-8.
+ *  teacher is a name from the Teachers tab, or '' for "My teacher isn't listed". */
+function registerStudent(period, teacher) {
   var email = currentEmail_().trim().toLowerCase();
   if (!email) return { ok: false, error: 'Google did not send your school email. Ask your teacher for help.' };
   var p = Number(period);
   if (!(p >= 1 && p <= 8)) return { ok: false, error: 'Pick a class period from 1 to 8.' };
+  var t = teacherName_(teacher);
+  if (t === null) return { ok: false, error: 'That teacher is not on the list. Pick again.' };
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
     var sheet = getOrMakeSheet_('Roster', ROSTER_HEADERS);
+    ensureRosterTeacherCol_(sheet);
     var last = sheet.getLastRow();
     var emails = last > 1 ? sheet.getRange(2, 1, last - 1, 1).getValues() : [];
     var row = -1;
@@ -275,11 +287,76 @@ function registerStudent(period) {
       sheet.getRange(row, 1, 1, 3).setValues([[email, nameFromEmail_(email), String(p)]]);
       sheet.getRange(row, 8).setValue(newUniqueCode_(sheet));
     }
+    if (t) sheet.getRange(row, ROSTER_TEACHER_COL).setValue(t);
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
   return { ok: true, student: readStudent_(email) };
+}
+
+/** A student already on the Roster with a blank Teacher picks one (asked at sign-in until they do). */
+function setMyTeacher(teacher) {
+  var email = currentEmail_().trim().toLowerCase();
+  if (!email) return { ok: false, error: 'Google did not send your school email. Ask your teacher for help.' };
+  var t = teacherName_(teacher);
+  if (!t) return { ok: false, error: 'That teacher is not on the list. Pick again.' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var sheet = getOrMakeSheet_('Roster', ROSTER_HEADERS);
+    ensureRosterTeacherCol_(sheet);
+    var row = findRow_(sheet, email);
+    if (row < 0) return { ok: false, error: 'You are not on the Roster yet. Reload the game.' };
+    if (String(sheet.getRange(row, ROSTER_TEACHER_COL).getValue() || '').trim()) return { ok: true, student: readStudent_(email) };
+    sheet.getRange(row, ROSTER_TEACHER_COL).setValue(t);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, student: readStudent_(email) };
+}
+
+/* =========================================================
+   TEACHERS: Name students see | School email
+   One Sheet for every teacher. Students pick their class's main teacher at sign-in.
+   ========================================================= */
+function readTeachers_() {
+  var out = [];
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Teachers');
+  if (!sheet || sheet.getLastRow() < 2) return out;
+  sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getDisplayValues().forEach(function (r) {
+    var name = String(r[0] || '').trim();
+    if (name) out.push({ name: name, email: String(r[1] || '').trim().toLowerCase() });
+  });
+  return out;
+}
+
+/** The Teachers-tab spelling of a name; '' for blank; null if it is not on the list. */
+function teacherName_(name) {
+  name = String(name || '').trim();
+  if (!name) return '';
+  var hit = null;
+  readTeachers_().forEach(function (t) { if (t.name.toLowerCase() === name.toLowerCase()) hit = t.name; });
+  return hit;
+}
+
+function sameTeacher_(a, b) {
+  return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+}
+
+/** Adds the "Teacher" heading in Roster column I if it is missing (older Sheets). */
+function ensureRosterTeacherCol_(sheet) {
+  if (!sheet) return sheet;
+  var cell = sheet.getRange(1, ROSTER_TEACHER_COL);
+  if (String(cell.getValue() || '').trim() !== 'Teacher') cell.setValue('Teacher').setFontWeight('bold');
+  return sheet;
+}
+
+/** "Ms. Lopez, Period 2", or just "2" when there is no teacher. Used to group reports and the Radio. */
+function classKey_(teacher, period) {
+  var p = String(period || '').trim() || '(no period)';
+  return teacher ? teacher + ', Period ' + p : p;
 }
 
 /** firstname.lastname@brazosportisd.net -> "Firstname Lastname" (numbers dropped) */
@@ -540,7 +617,8 @@ function turnRadioOff() { setRadio_(false); }
 function getRadio(email) {
   if (!radioOpen_()) return { open: false, songs: [] };
   var who = who_(email);
-  var me = readRoster_()[who] || {};
+  var roster = readRoster_();
+  var me = roster[who] || {};
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Radio');
   var songs = [];
   if (sheet && sheet.getLastRow() > 1) {
@@ -548,6 +626,8 @@ function getRadio(email) {
     values.forEach(function (r, i) {
       if (yes_(r[6])) return;
       if (String(r[2]) !== String(me.period || '')) return;
+      var sharer = roster[String(r[1] || '').trim().toLowerCase()] || {};
+      if (!sameTeacher_(sharer.teacher, me.teacher)) return;   // Radio groups: same teacher AND same period
       var data = parse_(r[5], null);
       if (!data || !data.sel) return;
       songs.push({ id: i + 2, stage: String(r[3] || 'Unknown artist'), name: String(r[4] || 'Untitled'),
@@ -847,16 +927,16 @@ function buildClassOverview_() {
   var roster = readRoster_();
   var results = readResultsInDates_(dates);
 
-  var periods = {};   // period -> info
-  function per(p) {
-    p = String(p || '(no period)');
-    return periods[p] || (periods[p] = { name: p, roster: [], students: {}, answered: 0, scored: 0, correct: 0, missed: {} });
+  var periods = {};   // class (teacher + period) -> info
+  function per(teacher, p) {
+    var key = classKey_(teacher, p);
+    return periods[key] || (periods[key] = { name: key, roster: [], students: {}, answered: 0, scored: 0, correct: 0, missed: {} });
   }
-  Object.keys(roster).forEach(function (em) { per(roster[em].period).roster.push(em); });
+  Object.keys(roster).forEach(function (em) { per(roster[em].teacher, roster[em].period).roster.push(em); });
 
   results.forEach(function (r) {
     var info = roster[r.email];
-    var P = per(info ? info.period : r.period);
+    var P = info ? per(info.teacher, info.period) : per('', r.period);
     var s = P.students[r.email] || (P.students[r.email] = { answered: 0, guesses: 0 });
     s.answered++;
     P.answered++;
@@ -882,7 +962,7 @@ function buildClassOverview_() {
     var P = periods[p];
     var played = Object.keys(P.students);
     var notPlayed = P.roster.filter(function (em) { return !P.students[em]; }).sort(byName);
-    rows.push(['PERIOD ' + p, 'Roster: ' + P.roster.length, 'Played: ' + played.length,
+    rows.push([(/, Period /.test(p) ? p : 'Period ' + p).toUpperCase(), 'Roster: ' + P.roster.length, 'Played: ' + played.length,
       'Not played: ' + notPlayed.length]);
     bold.push(rows.length); shade.push(rows.length);
     rows.push(['Not played yet:', notPlayed.length ? notPlayed.map(nameOf).join(', ') : 'Everyone has played']);
@@ -1151,10 +1231,14 @@ var SAMPLE_QUESTIONS = [
 ];
 
 /* =========================================================
-   TEACHER DASHBOARD (Build 3)
+   TEACHER DASHBOARD (Build 3, roles added in Build 4)
    Open with the web app link plus ?teacher=1 (menu: Studio 68 > Open teacher dashboard).
-   OWNER ONLY: the page and every dash...() function below check that the signed-in
-   person is the owner of this Sheet. Students get "This page is for the teacher only."
+   ROLES (checked on the server in every dash...() function):
+   - Owner (the Sheet owner): everything.
+   - Teacher (email on the Teachers tab): Roster, Reports, Links, User Guide, only for
+     students whose Teacher is their name. Every call is filtered; other students are refused.
+   - Anyone else (students): "This page is for the teacher only."
+   Owner-only dash functions start with requireOwner_(); shared ones start with requireStaff_().
    ========================================================= */
 var DASH_PATH = '/games/studio-68/dashboard/index.html';
 
@@ -1172,36 +1256,65 @@ function isOwner_() {
   return !!me && !!owner && me === owner;
 }
 
-/** Menu items: the owner or anyone who can edit this Sheet (a co-teacher). Students cannot. */
+/** Menu items (Studio 68 menu in the Sheet): the owner only. Other teachers use the dashboard. */
 function requireTeacher_() {
-  if (isOwner_()) return;
-  var me = String(currentEmail_() || '').trim().toLowerCase();
-  var ok = false;
-  try {
-    SpreadsheetApp.getActiveSpreadsheet().getEditors().forEach(function (u) {
-      if (String(u.getEmail()).trim().toLowerCase() === me) ok = true;
-    });
-  } catch (err) {}
-  if (!me || !ok) throw new Error('Only a teacher who can edit this game\'s Sheet can do this.');
+  requireOwner_();
 }
 
-/** Every dashboard function calls this first. Throws for anyone but the owner. */
+/** Owner-only dashboard functions call this first. Throws for anyone but the owner. */
 function requireOwner_() {
   if (!isOwner_()) throw new Error('Only the teacher who owns this game\'s Sheet can do this.');
 }
 
+/** Who is signed in: {role:'owner'|'teacher'|'none', email, teacher (name on the Teachers tab)}. */
+function dashRole_() {
+  var me = String(currentEmail_() || '').trim().toLowerCase();
+  if (!me) return { role: 'none', email: '', teacher: '' };
+  if (isOwner_()) return { role: 'owner', email: me, teacher: '' };
+  var hit = null;
+  readTeachers_().forEach(function (t) { if (t.email && t.email === me) hit = t; });
+  return hit ? { role: 'teacher', email: me, teacher: hit.name } : { role: 'none', email: me, teacher: '' };
+}
+
+/** Shared dashboard functions call this first. Owner or a listed teacher; throws for anyone else. */
+function requireStaff_() {
+  var r = dashRole_();
+  if (r.role === 'none') throw new Error('Only a teacher on this game\'s Teachers list can do this.');
+  return r;
+}
+
+/** True if this signed-in person may see or change this student. */
+function canSee_(me, student) {
+  if (me.role === 'owner') return true;
+  return !!student && sameTeacher_(student.teacher, me.teacher);
+}
+
+/** The Roster limited to what this person may see (owner: everyone; optional teacher filter). */
+function rosterFor_(me, filter) {
+  var all = readRoster_(), out = {};
+  Object.keys(all).forEach(function (em) {
+    var s = all[em];
+    if (!canSee_(me, s)) return;
+    if (me.role === 'owner' && filter) {
+      if (filter === '(none)' ? s.teacher : !sameTeacher_(s.teacher, filter)) return;
+    }
+    out[em] = s;
+  });
+  return out;
+}
+
 function dashboardPage_(test) {
   var who = String(currentEmail_() || '').trim();
-  if (!isOwner_()) {
+  if (dashRole_().role === 'none') {
     return HtmlService.createHtmlOutput(
       '<div style="font-family:Arial,sans-serif;max-width:520px;margin:60px auto;text-align:center;color:#222">' +
       '<h2>This page is for the teacher only.</h2>' +
-      '<p>Only the owner of this game\'s Google Sheet can open the teacher dashboard.</p>' +
+      '<p>Only teachers on this game\'s Teachers list can open the teacher dashboard.</p>' +
       '<p style="color:#666;font-size:14px">Signed in as: ' + (who ? escHtml_(who) : 'unknown (sign in to your school Google account)') + '</p>' +
       '<p>Students: use the game link your teacher gave you.</p></div>')
       .setTitle("Studio '68 Teacher Dashboard");
   }
-  rememberWebAppUrl_();
+  if (isOwner_()) rememberWebAppUrl_();
   var html = fetchPage_(test ? TEST_BRANCH : LIVE_BRANCH, DASH_PATH, 'STUDIO68_DASHBOARD');
   var out;
   if (html) out = HtmlService.createHtmlOutput(html);
@@ -1260,48 +1373,131 @@ function openTeacherDashboard() {
 
 /* ---------- Load everything the dashboard needs ---------- */
 function dashLoad() {
-  requireOwner_();
-  ensureReportSettings_();
+  var me = requireStaff_();
+  if (me.role === 'owner') {
+    ensureReportSettings_();
+    ensureRosterTeacherCol_(SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Roster'));
+  }
   var dates = reportDates_();
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
   function iso(d) { return d ? Utilities.formatDate(d, tz, 'yyyy-MM-dd') : ''; }
+  var owner = me.role === 'owner';
   return {
-    owner: ownerEmail_(),
+    role: me.role,
+    me: me.email,
+    teacher: me.teacher,
+    owner: owner ? ownerEmail_() : '',
     version: GAME_VERSION,
     url: webAppUrl_(),
-    roster: dashRosterList_(),
-    sets: dashSetList_(),
+    roster: dashRosterList_(me),
+    teachers: owner ? dashTeacherList_() : readTeachers_().filter(function (t) { return sameTeacher_(t.name, me.teacher); })
+      .map(function (t) { return { name: t.name, email: t.email, count: 0 }; }),
+    sets: owner ? dashSetList_() : [],
     teks: dashTeksChoices_(),
-    goals: readGoals_(),
-    settings: { radio: radioOpen_(), start: iso(dates.start), end: iso(dates.end), label: dates.label }
+    goals: goalsFor_(me),
+    settings: owner ? { radio: radioOpen_(), start: iso(dates.start), end: iso(dates.end), label: dates.label }
+      : { label: dates.label }
   };
 }
 
+function goalsFor_(me) {
+  var all = readGoals_(), mine = rosterFor_(me), out = {};
+  Object.keys(all).forEach(function (em) { if (me.role === 'owner' || mine[em]) out[em] = all[em]; });
+  return out;
+}
+
+/* ---------- Teachers list (owner only) ---------- */
+function dashTeacherList_() {
+  var roster = readRoster_();
+  return readTeachers_().map(function (t) {
+    var n = 0;
+    Object.keys(roster).forEach(function (em) { if (sameTeacher_(roster[em].teacher, t.name)) n++; });
+    return { name: t.name, email: t.email, count: n };
+  });
+}
+
+/** list: [{orig, name, email}] replaces the Teachers tab. A renamed teacher's students move with them. */
+function dashSaveTeachers(list) {
+  requireOwner_();
+  var clean = [], problems = [], seenName = {}, seenEmail = {}, renames = [];
+  (list || []).forEach(function (t) {
+    var name = String((t && t.name) || '').trim().slice(0, 40);
+    var email = String((t && t.email) || '').trim().toLowerCase();
+    var orig = String((t && t.orig) || '').trim();
+    if (!name && !email) return;
+    if (!name) { problems.push(email + ' needs a name students will see.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { problems.push(name + ' needs a school email.'); return; }
+    if (seenName[name.toLowerCase()]) { problems.push('"' + name + '" is on the list twice.'); return; }
+    if (seenEmail[email]) { problems.push(email + ' is on the list twice.'); return; }
+    seenName[name.toLowerCase()] = 1; seenEmail[email] = 1;
+    clean.push([name, email]);
+    if (orig && orig !== name) renames.push([orig, name]);
+  });
+  if (problems.length) return { ok: false, problems: problems, teachers: dashTeacherList_() };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var sheet = getOrMakeSheet_('Teachers', TEACHERS_HEADERS);
+    var last = sheet.getLastRow();
+    if (last > 1) sheet.getRange(2, 1, last - 1, 2).clearContent();
+    if (clean.length) sheet.getRange(2, 1, clean.length, 2).setValues(clean);
+    if (renames.length) {
+      var roster = getOrMakeSheet_('Roster', ROSTER_HEADERS);
+      ensureRosterTeacherCol_(roster);
+      if (roster.getLastRow() > 1) {
+        var range = roster.getRange(2, ROSTER_TEACHER_COL, roster.getLastRow() - 1, 1);
+        var vals = range.getValues();
+        vals.forEach(function (v) {
+          renames.forEach(function (rn) { if (sameTeacher_(v[0], rn[0])) v[0] = rn[1]; });
+        });
+        range.setValues(vals);
+      }
+    }
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, problems: [], teachers: dashTeacherList_(), roster: dashRosterList_(dashRole_()) };
+}
+
 /* ---------- Roster ---------- */
-function dashRosterList_() {
+function dashRosterList_(me) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Roster');
   var out = [];
-  if (!sheet || sheet.getLastRow() < 2) return out;
+  if (!me || me.role === 'none' || !sheet || sheet.getLastRow() < 2) return out;
   var roster = readRoster_();
   sheet.getRange(2, 1, sheet.getLastRow() - 1, ROSTER_HEADERS.length).getDisplayValues().forEach(function (r) {
     var em = String(r[0] || '').trim().toLowerCase();
     if (!em) return;
     var s = roster[em];
-    out.push({ email: em, name: String(r[1] || '').trim(), period: String(r[2] || '').trim(),
+    if (!canSee_(me, s)) return;
+    out.push({ email: em, name: String(r[1] || '').trim(), period: String(r[2] || '').trim(), teacher: s.teacher || '',
       ra: !!s.readAloud, et: !!s.extended, rc: !!s.reduced, code: s.code || '' });
   });
   return out;
 }
 
-/** changes: {edits:[{orig, email, name, period, ra, et, rc}], adds:[{email, name, period, ra, et, rc}]} */
+/** changes: {edits:[{orig, email, name, period, teacher, ra, et, rc}], adds:[{email, name, period, teacher, ra, et, rc}]}
+ *  A teacher may only edit their own students; their new students always get their name as Teacher.
+ *  Only the owner can set or change the Teacher box. */
 function dashSaveRoster(changes) {
-  requireOwner_();
+  var me = requireStaff_();
   changes = changes || {};
   var problems = [];
+  var owner = me.role === 'owner';
+  var roster = readRoster_();
+  function teacherFor(c, current) {
+    if (!owner) return me.teacher;
+    if (c.teacher === undefined) return current || '';
+    var t = teacherName_(c.teacher);
+    if (t === null) { problems.push('"' + c.teacher + '" is not on the Teachers list, so ' + (c.name || c.email) + ' kept their teacher.'); return current || ''; }
+    return t;
+  }
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
     var sheet = getOrMakeSheet_('Roster', ROSTER_HEADERS);
+    ensureRosterTeacherCol_(sheet);
     function clean(s) {
       return { email: String(s.email || '').trim().toLowerCase(), name: String(s.name || '').trim(),
         period: String(s.period || '').trim(), ra: s.ra ? 'Yes' : '', et: s.et ? 'Yes' : '', rc: s.rc ? 'Yes' : '' };
@@ -1312,46 +1508,54 @@ function dashSaveRoster(changes) {
     }
     (changes.edits || []).forEach(function (ed) {
       var c = clean(ed), list = emailsNow();
-      var i = list.indexOf(String(ed.orig || '').trim().toLowerCase());
-      if (i < 0) { problems.push('Could not find ' + (ed.orig || c.email) + ' on the Roster.'); return; }
+      var origEm = String(ed.orig || '').trim().toLowerCase();
+      var i = list.indexOf(origEm);
+      if (i < 0 || !canSee_(me, roster[origEm])) { problems.push('Could not find ' + (ed.orig || c.email) + ' on your Roster.'); return; }
       if (!/@/.test(c.email)) { problems.push('"' + c.email + '" is not an email, so that row was not changed.'); return; }
       if (c.email !== list[i] && list.indexOf(c.email) >= 0) { problems.push(c.email + ' is already on the Roster.'); return; }
+      var t = teacherFor({ teacher: ed.teacher, name: c.name, email: c.email }, (roster[origEm] || {}).teacher);
       sheet.getRange(i + 2, 1, 1, 6).setValues([[c.email, c.name || nameFromEmail_(c.email), c.period, c.ra, c.et, c.rc]]);
+      sheet.getRange(i + 2, ROSTER_TEACHER_COL).setValue(t);
     });
     (changes.adds || []).forEach(function (ad) {
       var c = clean(ad), list = emailsNow();
       if (!/@/.test(c.email)) { problems.push('"' + (c.email || c.name || 'A new student') + '" needs a school email, so it was not added.'); return; }
       if (list.indexOf(c.email) >= 0) { problems.push(c.email + ' is already on the Roster.'); return; }
       var row = sheet.getLastRow() + 1;
+      var t = teacherFor({ teacher: ad.teacher, name: c.name, email: c.email }, '');
       sheet.getRange(row, 1, 1, 6).setValues([[c.email, c.name || nameFromEmail_(c.email), c.period, c.ra, c.et, c.rc]]);
       sheet.getRange(row, 8).setValue(newUniqueCode_(sheet));
+      sheet.getRange(row, ROSTER_TEACHER_COL).setValue(t);
     });
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
-  return { ok: !problems.length, problems: problems, roster: dashRosterList_() };
+  return { ok: !problems.length, problems: problems, roster: dashRosterList_(me) };
 }
 
 function dashRemoveStudent(email) {
-  requireOwner_();
+  var me = requireStaff_();
   email = String(email || '').trim().toLowerCase();
+  if (!canSee_(me, readRoster_()[email])) return { ok: false, error: 'That student is not on your Roster.', roster: dashRosterList_(me) };
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Roster');
     var row = sheet ? findRow_(sheet, email) : -1;
-    if (row < 0) return { ok: false, error: 'That student is not on the Roster.', roster: dashRosterList_() };
+    if (row < 0) return { ok: false, error: 'That student is not on the Roster.', roster: dashRosterList_(me) };
     sheet.deleteRow(row);
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
-  return { ok: true, roster: dashRosterList_() };
+  return { ok: true, roster: dashRosterList_(me) };
 }
 
+/** Fills missing backup codes (a teacher: only for their own students). */
 function dashMakeCodes() {
-  requireOwner_();
+  var me = requireStaff_();
+  var mine = rosterFor_(me);
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Roster');
   var made = 0;
   if (sheet && sheet.getLastRow() > 1) {
@@ -1362,14 +1566,15 @@ function dashMakeCodes() {
     var used = {};
     codes.forEach(function (c) { var t = String(c[0] || '').trim().toUpperCase(); if (t) used[t] = true; });
     for (var i = 0; i < n; i++) {
-      if (String(emails[i][0] || '').trim() && !String(codes[i][0] || '').trim()) {
+      var em = String(emails[i][0] || '').trim().toLowerCase();
+      if (em && mine[em] && !String(codes[i][0] || '').trim()) {
         var c; do { c = randomCode_(); } while (used[c]);
         used[c] = true; codes[i][0] = c; made++;
       }
     }
     range.setValues(codes);
   }
-  return { made: made, roster: dashRosterList_() };
+  return { made: made, roster: dashRosterList_(me) };
 }
 
 /* ---------- Question sets ---------- */
@@ -1453,7 +1658,7 @@ function dashNewSet(name, rows) {
   var tab = name.replace(/[\[\]\*\?\/\\:']/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50) || 'Questions';
   var base = tab, n = 2;
   while (ss.getSheetByName(tab) || ['Roster', 'Sets', 'Results', 'Song Plays', 'Saves', 'Radio', 'Settings', 'Goals',
-    'Summary', 'Progress Report', 'Class Overview', 'Student Report', 'TEKS List'].indexOf(tab) >= 0) tab = base + ' ' + (n++);
+    'Summary', 'Progress Report', 'Class Overview', 'Student Report', 'TEKS List', 'Teachers'].indexOf(tab) >= 0) tab = base + ' ' + (n++);
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
@@ -1515,26 +1720,31 @@ function dashTeksChoices_() {
 }
 
 /* ---------- Reports (data only; the dashboard draws them) ---------- */
-function dashReports() {
-  requireOwner_();
+/** teacherFilter (owner only): '' = all teachers, a teacher's name, or '(none)' = no teacher.
+ *  A teacher always gets only their own students. */
+function dashReports(teacherFilter) {
+  var me = requireStaff_();
+  var filter = me.role === 'owner' ? String(teacherFilter || '').trim() : '';
   var dates = reportDates_();
-  var roster = readRoster_();
-  var results = readResultsInDates_(dates);
+  var everyone = readRoster_();
+  var roster = rosterFor_(me, filter);
+  var limited = me.role !== 'owner' || !!filter;   // all-teachers view also counts answers from students not on the Roster
+  var results = readResultsInDates_(dates).filter(function (r) { return roster[r.email] || (!limited && !everyone[r.email]); });
   function nameOf(em) { return roster[em] ? roster[em].name : nameFromEmail_(em); }
 
-  // Class Overview, one block per class period
+  // Class Overview, one block per class (teacher + period)
   var periods = {};
-  function per(p) {
-    p = String(p || '(no period)');
-    return periods[p] || (periods[p] = { period: p, roster: [], students: {}, answered: 0, scored: 0, correct: 0, missed: {} });
+  function per(teacher, p) {
+    var key = classKey_(teacher, p);
+    return periods[key] || (periods[key] = { period: key, teacher: teacher || '', p: String(p || '').trim() || '(no period)',
+      roster: [], students: {}, answered: 0, scored: 0, correct: 0, missed: {} });
   }
-  Object.keys(roster).forEach(function (em) { per(roster[em].period).roster.push(em); });
-  // Progress by TEKS: teks -> period -> counts
+  Object.keys(roster).forEach(function (em) { per(roster[em].teacher, roster[em].period).roster.push(em); });
+  // Progress by TEKS: teks -> class -> counts
   var byTeks = {};
   results.forEach(function (r) {
     var info = roster[r.email];
-    var pName = info ? info.period : r.period;
-    var P = per(pName);
+    var P = info ? per(info.teacher, info.period) : per('', r.period);
     var s = P.students[r.email] || (P.students[r.email] = { answered: 0, guesses: 0 });
     s.answered++; P.answered++;
     (r.teks.length ? r.teks : ['(no TEKS)']).forEach(function (code) {
@@ -1552,7 +1762,7 @@ function dashReports() {
     var P = periods[p];
     var played = Object.keys(P.students);
     return {
-      period: p, roster: P.roster.length, played: played.length,
+      period: p, teacher: P.teacher, p: P.p, roster: P.roster.length, played: played.length,
       notPlayed: P.roster.filter(function (em) { return !P.students[em]; }).map(nameOf).sort(),
       pct: P.scored ? Math.round(100 * P.correct / P.scored) : null, answered: P.answered,
       flags: played.filter(function (em) { return P.students[em].guesses > 0; })
@@ -1576,6 +1786,7 @@ function dashReports() {
   var goals = readGoals_();
   var goalRows = [];
   Object.keys(goals).forEach(function (em) {
+    if (limited && !roster[em]) return;
     var s = roster[em] || { name: nameFromEmail_(em), period: '' };
     goals[em].forEach(function (code) {
       var g = goalProgress_(results.filter(function (r) { return r.email === em; }), code);
@@ -1585,7 +1796,7 @@ function dashReports() {
   });
   goalRows.sort(function (a, b) { return byPeriod_(a.period, b.period) || a.name.localeCompare(b.name); });
 
-  return { dates: dates.label, problem: dates.problem, overview: overview, teksPeriods: teksPeriods, teks: teks, goals: goalRows };
+  return { dates: dates.label, problem: dates.problem, filter: filter, overview: overview, teksPeriods: teksPeriods, teks: teks, goals: goalRows };
 }
 
 /** First-day vs latest-day % correct for one TEKS (guesses left out). */
@@ -1606,13 +1817,13 @@ function goalProgress_(rows, code) {
 
 /** Everything on one student's printable report. */
 function dashStudentReport(email) {
-  requireOwner_();
+  var me = requireStaff_();
   email = String(email || '').trim().toLowerCase();
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = ss.getSpreadsheetTimeZone();
   var roster = readRoster_();
   var s = roster[email];
-  if (!s) return { ok: false, error: 'That student is not on the Roster.' };
+  if (!s || !canSee_(me, s)) return { ok: false, error: 'That student is not on your Roster.' };
   var dates = reportDates_();
   var mine = readResultsInDates_(dates).filter(function (r) { return r.email === email; });
   var t = { answered: 0, scored: 0, correct: 0, guesses: 0, best: 0, days: {}, accom: {}, guessDays: {} };
@@ -1647,7 +1858,7 @@ function dashStudentReport(email) {
   if (s.extended) rosterAccom.push('Extended time');
   if (s.reduced) rosterAccom.push('Reduced choices');
   return {
-    ok: true, name: s.name, period: s.period, dates: dates.label, made: Utilities.formatDate(new Date(), tz, 'M/d/yyyy'),
+    ok: true, name: s.name, period: s.period, teacher: s.teacher || '', dates: dates.label, made: Utilities.formatDate(new Date(), tz, 'M/d/yyyy'),
     rosterAccom: rosterAccom, answered: t.answered, pct: t.scored ? Math.round(100 * t.correct / t.scored) : null,
     guesses: t.guesses, best: t.best ? DIFF_NAME[t.best] : '-', days: Object.keys(t.days).length, accomActive: Object.keys(t.accom),
     goals: (readGoals_()[email] || []).map(function (code) { var g = goalProgress_(mine, code); g.teks = code; return g; }),
@@ -1661,11 +1872,13 @@ function dashStudentReport(email) {
 
 /** Adds IEP goal TEKS for a student on the Goals tab (merged with any already there). */
 function dashAddGoal(email, codes) {
-  requireOwner_();
+  var me = requireStaff_();
   email = String(email || '').trim().toLowerCase();
   var list = String(codes || '').split(',').map(function (c) { return c.trim(); }).filter(String);
   if (!email || !list.length) return { ok: false, error: 'Pick a student and type at least one TEKS.' };
-  var s = readRoster_()[email] || { name: nameFromEmail_(email) };
+  var found = readRoster_()[email];
+  if (me.role !== 'owner' && !canSee_(me, found)) return { ok: false, error: 'That student is not on your Roster.' };
+  var s = found || { name: nameFromEmail_(email) };
   var sheet = getOrMakeSheet_('Goals', GOALS_HEADERS);
   var row = findRow_(sheet, email);
   if (row > 0) {
@@ -1675,7 +1888,7 @@ function dashAddGoal(email, codes) {
   } else {
     sheet.getRange(sheet.getLastRow() + 1, 1, 1, 3).setValues([[email, s.name, list.join(', ')]]);
   }
-  return { ok: true, goals: readGoals_() };
+  return { ok: true, goals: goalsFor_(me) };
 }
 
 /* ---------- Settings ---------- */
@@ -1730,13 +1943,14 @@ function dashRadioList() {
   requireOwner_();
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Radio');
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var roster = readRoster_();
   var out = [];
   if (sheet && sheet.getLastRow() > 1) {
     sheet.getRange(2, 1, sheet.getLastRow() - 1, RADIO_HEADERS.length).getValues().forEach(function (r, i) {
       if (!String(r[1] || '').trim()) return;
       var when = r[0] instanceof Date ? r[0] : new Date(r[0]);
       out.push({ row: i + 2, when: isNaN(when.getTime()) ? '' : Utilities.formatDate(when, tz, 'M/d h:mm a'),
-        email: String(r[1]), period: String(r[2] || ''), stage: String(r[3] || ''), song: String(r[4] || ''), hidden: yes_(r[6]) });
+        email: String(r[1]), period: classKey_((roster[String(r[1] || '').trim().toLowerCase()] || {}).teacher, r[2]), stage: String(r[3] || ''), song: String(r[4] || ''), hidden: yes_(r[6]) });
     });
   }
   return out.reverse();
