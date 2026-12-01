@@ -1,0 +1,4 @@
+# Test screenshots never go in the repo
+games/studio-68/*.png
+games/studio-68/tests/*.png
+games/studio-68/dashboard/*.png
