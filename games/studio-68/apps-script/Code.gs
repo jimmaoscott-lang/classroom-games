@@ -1,6 +1,6 @@
 /**
  * STUDIO '68 - Guitar Hero style review game
- * Code.gs  |  Build 2 (adds Class Overview and Student Report tabs)
+ * Code.gs  |  Build 3 (adds the teacher dashboard: web app link + ?teacher=1, owner only)
  *
  * Built from The Exiled Crown's reporting system (shared/reporting/exiled-crown-Code.gs.reference).
  * - Serves the game page from GitHub (live branch for students, ?test=1 for main)
@@ -11,7 +11,7 @@
  * - Teacher menu "Studio 68": Set up tabs, Update reports, Make student report, backup codes, Radio on/off, New season
  */
 
-var GAME_VERSION = 'Build 2';
+var GAME_VERSION = 'Build 3';
 
 // The game page loads straight from GitHub, so new builds need no pasting.
 //   Student link:       .../exec          -> the "live" branch
@@ -58,6 +58,7 @@ var SAMPLE_TAB = 'Sample Vietnam Era';
    ========================================================= */
 function doGet(e) {
   var test = !!(e && e.parameter && String(e.parameter.test) === '1');
+  if (e && e.parameter && String(e.parameter.teacher) === '1') return dashboardPage_(test);
   var html = fetchGameHtml_(test ? TEST_BRANCH : LIVE_BRANCH);
   var out = html ? HtmlService.createHtmlOutput(html) : HtmlService.createHtmlOutputFromFile('Index');
   return out
@@ -94,6 +95,8 @@ function checkGameVersion() {
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Studio 68')
+    .addItem('Open teacher dashboard', 'openTeacherDashboard')
+    .addSeparator()
     .addItem('Set up tabs', 'setupTabs')
     .addItem('Update reports', 'updateReports')
     .addItem('Make student report', 'makeStudentReport')
@@ -134,6 +137,7 @@ function who_(email) {
    TEACHER SETUP
    ========================================================= */
 function setupTabs() {
+  requireTeacher_();
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var made = [];
   function ensure(name, headers) {
@@ -318,6 +322,7 @@ function redeemBackupCode(code) {
 
 /** Teacher menu: Studio 68 > Make backup codes. Fills empty cells in Roster column H. */
 function makeBackupCodes() {
+  requireTeacher_();
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Roster');
   if (!sheet || sheet.getLastRow() < 2) { toast_('Add students to the Roster tab first.'); return; }
   var n = sheet.getLastRow() - 1;
@@ -510,6 +515,7 @@ function radioOpen_() {
 }
 
 function setRadio_(on) {
+  requireTeacher_();
   var sheet = getOrMakeSheet_('Settings', SETTINGS_HEADERS);
   var last = sheet.getLastRow();
   var row = -1;
@@ -584,6 +590,7 @@ function shareSong(song, email) {
 
 /** Teacher menu: New season. Archives Saves and Radio, then empties them. Results are kept. */
 function newSeason() {
+  requireTeacher_();
   var ui = SpreadsheetApp.getUi();
   var ok = ui.alert('New season',
     'This copies the Saves and Radio tabs into archive tabs, then empties them. Every student starts over with 0 records and only the Folk pack. Results and reports are kept. Continue?',
@@ -606,6 +613,7 @@ function newSeason() {
    TEACHER REPORTS (menu: Studio 68 > Update reports)
    ========================================================= */
 function updateReports() {
+  requireTeacher_();
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var results = ss.getSheetByName('Results');
   if (!results || results.getLastRow() < 2) {
@@ -946,6 +954,7 @@ function refreshStudentPicker_() {
 }
 
 function makeStudentReport() {
+  requireTeacher_();
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = ss.getSpreadsheetTimeZone();
   var pick = refreshStudentPicker_();
@@ -1140,3 +1149,613 @@ var SAMPLE_QUESTIONS = [
   ['Who were the "silent majority"?', 'Americans Nixon said quietly supported his policies and did not protest', 'Soldiers who refused to talk to reporters', 'Members of Congress who skipped war votes', 'Protesters who used silent sit-ins', 'Voters who stayed home on election day', '', ''],
   ['In the Vietnam debate, what did "doves" want?', 'To end U.S. involvement in the war', 'To escalate the war and win', 'To bring back the draft', 'To invade North Vietnam', 'To send troops to Cambodia', '', '']
 ];
+
+/* =========================================================
+   TEACHER DASHBOARD (Build 3)
+   Open with the web app link plus ?teacher=1 (menu: Studio 68 > Open teacher dashboard).
+   OWNER ONLY: the page and every dash...() function below check that the signed-in
+   person is the owner of this Sheet. Students get "This page is for the teacher only."
+   ========================================================= */
+var DASH_PATH = '/games/studio-68/dashboard/index.html';
+
+/** The Sheet owner's email (falls back to the account the web app runs as). */
+function ownerEmail_() {
+  var em = '';
+  try { var o = SpreadsheetApp.getActiveSpreadsheet().getOwner(); if (o) em = o.getEmail(); } catch (err) {}
+  if (!em) { try { em = Session.getEffectiveUser().getEmail(); } catch (err2) {} }
+  return String(em || '').trim().toLowerCase();
+}
+
+function isOwner_() {
+  var me = String(currentEmail_() || '').trim().toLowerCase();
+  var owner = ownerEmail_();
+  return !!me && !!owner && me === owner;
+}
+
+/** Menu items: the owner or anyone who can edit this Sheet (a co-teacher). Students cannot. */
+function requireTeacher_() {
+  if (isOwner_()) return;
+  var me = String(currentEmail_() || '').trim().toLowerCase();
+  var ok = false;
+  try {
+    SpreadsheetApp.getActiveSpreadsheet().getEditors().forEach(function (u) {
+      if (String(u.getEmail()).trim().toLowerCase() === me) ok = true;
+    });
+  } catch (err) {}
+  if (!me || !ok) throw new Error('Only a teacher who can edit this game\'s Sheet can do this.');
+}
+
+/** Every dashboard function calls this first. Throws for anyone but the owner. */
+function requireOwner_() {
+  if (!isOwner_()) throw new Error('Only the teacher who owns this game\'s Sheet can do this.');
+}
+
+function dashboardPage_(test) {
+  var who = String(currentEmail_() || '').trim();
+  if (!isOwner_()) {
+    return HtmlService.createHtmlOutput(
+      '<div style="font-family:Arial,sans-serif;max-width:520px;margin:60px auto;text-align:center;color:#222">' +
+      '<h2>This page is for the teacher only.</h2>' +
+      '<p>Only the owner of this game\'s Google Sheet can open the teacher dashboard.</p>' +
+      '<p style="color:#666;font-size:14px">Signed in as: ' + (who ? escHtml_(who) : 'unknown (sign in to your school Google account)') + '</p>' +
+      '<p>Students: use the game link your teacher gave you.</p></div>')
+      .setTitle("Studio '68 Teacher Dashboard");
+  }
+  rememberWebAppUrl_();
+  var html = fetchPage_(test ? TEST_BRANCH : LIVE_BRANCH, DASH_PATH, 'STUDIO68_DASHBOARD');
+  var out;
+  if (html) out = HtmlService.createHtmlOutput(html);
+  else {
+    try { out = HtmlService.createHtmlOutputFromFile('Dashboard'); }
+    catch (err) {
+      out = HtmlService.createHtmlOutput('<div style="font-family:Arial,sans-serif;max-width:560px;margin:60px auto;color:#222">' +
+        '<h2>The dashboard could not load.</h2><p>GitHub could not be reached, and this Apps Script project has no file named <b>Dashboard</b>.</p>' +
+        '<p>Fix: in Apps Script, add an HTML file named Dashboard and paste in the Dashboard file from the setup steps. Then reload this page.</p></div>');
+    }
+  }
+  return out.setTitle("Studio '68 Teacher Dashboard").addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/** Downloads a page from GitHub. Returns '' if anything goes wrong. */
+function fetchPage_(branch, path, marker) {
+  try {
+    var res = UrlFetchApp.fetch(GITHUB_RAW + branch + path, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return '';
+    var text = res.getContentText('UTF-8');
+    return text.indexOf(marker) >= 0 && text.indexOf('</html>') > 0 ? text : '';
+  } catch (err) {
+    return '';
+  }
+}
+
+function escHtml_(s) {
+  return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+}
+
+/** Saves the web app link so the menu and Links tab can show it. */
+function rememberWebAppUrl_() {
+  try {
+    var url = ScriptApp.getService().getUrl();
+    if (url && /\/exec$/.test(url)) PropertiesService.getScriptProperties().setProperty('WEB_APP_URL', url);
+  } catch (err) {}
+}
+
+function webAppUrl_() {
+  var url = '';
+  try { url = PropertiesService.getScriptProperties().getProperty('WEB_APP_URL') || ''; } catch (err) {}
+  if (!url) { try { url = ScriptApp.getService().getUrl() || ''; } catch (err2) {} }
+  return url;
+}
+
+/** Menu: Studio 68 > Open teacher dashboard. */
+function openTeacherDashboard() {
+  var url = webAppUrl_();
+  var body = url
+    ? '<p style="font-family:Arial">Click to open the dashboard in a new tab. Bookmark it so you can come back.</p>' +
+      '<p><a href="' + escHtml_(url) + '?teacher=1" target="_blank" style="display:inline-block;background:#ff8c2a;color:#fff;font-family:Arial;font-weight:bold;padding:12px 22px;border-radius:24px;text-decoration:none">Open teacher dashboard</a></p>' +
+      '<p style="font-family:Arial;font-size:12px;color:#666;word-break:break-all">' + escHtml_(url) + '?teacher=1</p>'
+    : '<p style="font-family:Arial">The game has not been deployed yet. In Apps Script, click Deploy &gt; New deployment &gt; Web app first (see the User Guide, First-time setup). Then open the web app link with <b>?teacher=1</b> on the end.</p>';
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(body).setWidth(420).setHeight(200), 'Teacher dashboard');
+}
+
+/* ---------- Load everything the dashboard needs ---------- */
+function dashLoad() {
+  requireOwner_();
+  ensureReportSettings_();
+  var dates = reportDates_();
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  function iso(d) { return d ? Utilities.formatDate(d, tz, 'yyyy-MM-dd') : ''; }
+  return {
+    owner: ownerEmail_(),
+    version: GAME_VERSION,
+    url: webAppUrl_(),
+    roster: dashRosterList_(),
+    sets: dashSetList_(),
+    teks: dashTeksChoices_(),
+    goals: readGoals_(),
+    settings: { radio: radioOpen_(), start: iso(dates.start), end: iso(dates.end), label: dates.label }
+  };
+}
+
+/* ---------- Roster ---------- */
+function dashRosterList_() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Roster');
+  var out = [];
+  if (!sheet || sheet.getLastRow() < 2) return out;
+  var roster = readRoster_();
+  sheet.getRange(2, 1, sheet.getLastRow() - 1, ROSTER_HEADERS.length).getDisplayValues().forEach(function (r) {
+    var em = String(r[0] || '').trim().toLowerCase();
+    if (!em) return;
+    var s = roster[em];
+    out.push({ email: em, name: String(r[1] || '').trim(), period: String(r[2] || '').trim(),
+      ra: !!s.readAloud, et: !!s.extended, rc: !!s.reduced, code: s.code || '' });
+  });
+  return out;
+}
+
+/** changes: {edits:[{orig, email, name, period, ra, et, rc}], adds:[{email, name, period, ra, et, rc}]} */
+function dashSaveRoster(changes) {
+  requireOwner_();
+  changes = changes || {};
+  var problems = [];
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var sheet = getOrMakeSheet_('Roster', ROSTER_HEADERS);
+    function clean(s) {
+      return { email: String(s.email || '').trim().toLowerCase(), name: String(s.name || '').trim(),
+        period: String(s.period || '').trim(), ra: s.ra ? 'Yes' : '', et: s.et ? 'Yes' : '', rc: s.rc ? 'Yes' : '' };
+    }
+    function emailsNow() {
+      var last = sheet.getLastRow();
+      return last > 1 ? sheet.getRange(2, 1, last - 1, 1).getValues().map(function (r) { return String(r[0] || '').trim().toLowerCase(); }) : [];
+    }
+    (changes.edits || []).forEach(function (ed) {
+      var c = clean(ed), list = emailsNow();
+      var i = list.indexOf(String(ed.orig || '').trim().toLowerCase());
+      if (i < 0) { problems.push('Could not find ' + (ed.orig || c.email) + ' on the Roster.'); return; }
+      if (!/@/.test(c.email)) { problems.push('"' + c.email + '" is not an email, so that row was not changed.'); return; }
+      if (c.email !== list[i] && list.indexOf(c.email) >= 0) { problems.push(c.email + ' is already on the Roster.'); return; }
+      sheet.getRange(i + 2, 1, 1, 6).setValues([[c.email, c.name || nameFromEmail_(c.email), c.period, c.ra, c.et, c.rc]]);
+    });
+    (changes.adds || []).forEach(function (ad) {
+      var c = clean(ad), list = emailsNow();
+      if (!/@/.test(c.email)) { problems.push('"' + (c.email || c.name || 'A new student') + '" needs a school email, so it was not added.'); return; }
+      if (list.indexOf(c.email) >= 0) { problems.push(c.email + ' is already on the Roster.'); return; }
+      var row = sheet.getLastRow() + 1;
+      sheet.getRange(row, 1, 1, 6).setValues([[c.email, c.name || nameFromEmail_(c.email), c.period, c.ra, c.et, c.rc]]);
+      sheet.getRange(row, 8).setValue(newUniqueCode_(sheet));
+    });
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: !problems.length, problems: problems, roster: dashRosterList_() };
+}
+
+function dashRemoveStudent(email) {
+  requireOwner_();
+  email = String(email || '').trim().toLowerCase();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Roster');
+    var row = sheet ? findRow_(sheet, email) : -1;
+    if (row < 0) return { ok: false, error: 'That student is not on the Roster.', roster: dashRosterList_() };
+    sheet.deleteRow(row);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, roster: dashRosterList_() };
+}
+
+function dashMakeCodes() {
+  requireOwner_();
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Roster');
+  var made = 0;
+  if (sheet && sheet.getLastRow() > 1) {
+    var n = sheet.getLastRow() - 1;
+    var emails = sheet.getRange(2, 1, n, 1).getValues();
+    var range = sheet.getRange(2, 8, n, 1);
+    var codes = range.getValues();
+    var used = {};
+    codes.forEach(function (c) { var t = String(c[0] || '').trim().toUpperCase(); if (t) used[t] = true; });
+    for (var i = 0; i < n; i++) {
+      if (String(emails[i][0] || '').trim() && !String(codes[i][0] || '').trim()) {
+        var c; do { c = randomCode_(); } while (used[c]);
+        used[c] = true; codes[i][0] = c; made++;
+      }
+    }
+    range.setValues(codes);
+  }
+  return { made: made, roster: dashRosterList_() };
+}
+
+/* ---------- Question sets ---------- */
+function dashSetList_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Sets');
+  var out = [];
+  if (!sheet || sheet.getLastRow() < 2) return out;
+  sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getDisplayValues().forEach(function (r, i) {
+    if (r[1] === '' && r[2] === '') return;
+    var tab = String(r[2] || '').trim();
+    var qs = ss.getSheetByName(tab);
+    var count = 0, noTeks = 0;
+    if (qs && qs.getLastRow() > 1) {
+      qs.getRange(2, 1, qs.getLastRow() - 1, 8).getDisplayValues().forEach(function (q) {
+        if (!String(q[0]).trim()) return;
+        count++;
+        if (!String(q[7]).trim()) noTeks++;
+      });
+    }
+    out.push({ row: i + 2, number: r[0], name: String(r[1] || tab), tab: tab, open: yes_(r[3]),
+      count: count, noTeks: noTeks, missing: !qs });
+  });
+  return out;
+}
+
+function dashGetSet(tab) {
+  requireOwner_();
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(String(tab || ''));
+  if (!sheet) return { ok: false, error: 'The question tab "' + tab + '" was not found.', questions: [] };
+  var qs = [];
+  if (sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, 8).getDisplayValues().forEach(function (r) {
+      if (r.join('').trim()) qs.push(r.map(function (v) { return String(v); }));
+    });
+  }
+  return { ok: true, tab: tab, questions: qs };
+}
+
+/** Replaces every question on a tab with the list sent (8 columns each). */
+function dashSaveQuestions(tab, rows) {
+  requireOwner_();
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(String(tab || ''));
+  if (!sheet) return { ok: false, error: 'The question tab "' + tab + '" was not found.' };
+  var clean = (rows || []).map(function (r) {
+    var out = [];
+    for (var j = 0; j < 8; j++) out.push(String((r && r[j]) || '').trim());
+    return out;
+  }).filter(function (r) { return r.join('') !== ''; });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var last = sheet.getLastRow();
+    if (last > 1) sheet.getRange(2, 1, last - 1, 8).clearContent();
+    if (clean.length) sheet.getRange(2, 1, clean.length, 8).setValues(clean);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, sets: dashSetList_() };
+}
+
+function dashSetOpen(tab, open) {
+  requireOwner_();
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Sets');
+  if (!sheet || sheet.getLastRow() < 2) return { ok: false, error: 'There is no Sets tab yet.' };
+  var tabs = sheet.getRange(2, 3, sheet.getLastRow() - 1, 1).getDisplayValues();
+  var hit = false;
+  tabs.forEach(function (t, i) {
+    if (String(t[0]).trim() === String(tab)) { sheet.getRange(i + 2, 4).setValue(open ? 'Yes' : 'No'); hit = true; }
+  });
+  return { ok: hit, error: hit ? '' : 'That set was not found.', sets: dashSetList_() };
+}
+
+/** Makes a new question tab and a Sets row (starts Closed). */
+function dashNewSet(name, rows) {
+  requireOwner_();
+  name = String(name || '').trim().slice(0, 60);
+  if (!name) return { ok: false, error: 'Type a name for the set.' };
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var tab = name.replace(/[\[\]\*\?\/\\:']/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50) || 'Questions';
+  var base = tab, n = 2;
+  while (ss.getSheetByName(tab) || ['Roster', 'Sets', 'Results', 'Song Plays', 'Saves', 'Radio', 'Settings', 'Goals',
+    'Summary', 'Progress Report', 'Class Overview', 'Student Report', 'TEKS List'].indexOf(tab) >= 0) tab = base + ' ' + (n++);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    getOrMakeSheet_(tab, QUESTION_HEADERS);
+    var sets = getOrMakeSheet_('Sets', SETS_HEADERS);
+    var nums = sets.getLastRow() > 1 ? sets.getRange(2, 1, sets.getLastRow() - 1, 1).getValues().map(function (r) { return Number(r[0]) || 0; }) : [];
+    var next = nums.length ? Math.max.apply(null, nums) + 1 : 1;
+    sets.getRange(sets.getLastRow() + 1, 1, 1, 4).setValues([[next, name, tab, 'No']]);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  var added = 0;
+  if (rows && rows.length) {
+    var good = rows.filter(function (r) { return r && String(r[0] || '').trim() && String(r[1] || '').trim() && String(r[2] || '').trim() && String(r[3] || '').trim(); });
+    dashSaveQuestions(tab, good);
+    added = good.length;
+  }
+  return { ok: true, tab: tab, added: added, sets: dashSetList_() };
+}
+
+/** Deletes a set. The confirm word must be DELETE. The question tab is removed only if no other set uses it. */
+function dashDeleteSet(tab, word) {
+  requireOwner_();
+  if (String(word || '').trim().toUpperCase() !== 'DELETE') return { ok: false, error: 'Type DELETE to confirm.' };
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sets = ss.getSheetByName('Sets');
+  if (!sets || sets.getLastRow() < 2) return { ok: false, error: 'That set was not found.' };
+  var tabs = sets.getRange(2, 3, sets.getLastRow() - 1, 1).getDisplayValues().map(function (r) { return String(r[0]).trim(); });
+  var rowsToDelete = [];
+  tabs.forEach(function (t, i) { if (t === String(tab)) rowsToDelete.push(i + 2); });
+  if (!rowsToDelete.length) return { ok: false, error: 'That set was not found.' };
+  rowsToDelete.reverse().forEach(function (r) { sets.deleteRow(r); });
+  var qs = ss.getSheetByName(String(tab));
+  if (qs && ss.getSheets().length > 1) ss.deleteSheet(qs);
+  return { ok: true, sets: dashSetList_() };
+}
+
+/** TEKS choices: the TEKS List tab (column A) if there is one, plus every TEKS already used in a question tab. */
+function dashTeksChoices_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var seen = {};
+  var list = ss.getSheetByName('TEKS List');
+  if (list && list.getLastRow() > 1) {
+    list.getRange(2, 1, list.getLastRow() - 1, Math.min(2, Math.max(1, list.getLastColumn()))).getDisplayValues().forEach(function (r) {
+      var code = String(r[0]).trim();
+      if (code && !seen[code]) seen[code] = String(r[1] || '').trim();
+    });
+  }
+  dashSetList_().forEach(function (s) {
+    var sh = ss.getSheetByName(s.tab);
+    if (!sh || sh.getLastRow() < 2) return;
+    sh.getRange(2, 8, sh.getLastRow() - 1, 1).getDisplayValues().forEach(function (r) {
+      String(r[0]).split(',').forEach(function (c) { c = c.trim(); if (c && seen[c] === undefined) seen[c] = ''; });
+    });
+  });
+  return Object.keys(seen).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); })
+    .map(function (c) { return { code: c, text: seen[c] }; });
+}
+
+/* ---------- Reports (data only; the dashboard draws them) ---------- */
+function dashReports() {
+  requireOwner_();
+  var dates = reportDates_();
+  var roster = readRoster_();
+  var results = readResultsInDates_(dates);
+  function nameOf(em) { return roster[em] ? roster[em].name : nameFromEmail_(em); }
+
+  // Class Overview, one block per class period
+  var periods = {};
+  function per(p) {
+    p = String(p || '(no period)');
+    return periods[p] || (periods[p] = { period: p, roster: [], students: {}, answered: 0, scored: 0, correct: 0, missed: {} });
+  }
+  Object.keys(roster).forEach(function (em) { per(roster[em].period).roster.push(em); });
+  // Progress by TEKS: teks -> period -> counts
+  var byTeks = {};
+  results.forEach(function (r) {
+    var info = roster[r.email];
+    var pName = info ? info.period : r.period;
+    var P = per(pName);
+    var s = P.students[r.email] || (P.students[r.email] = { answered: 0, guesses: 0 });
+    s.answered++; P.answered++;
+    (r.teks.length ? r.teks : ['(no TEKS)']).forEach(function (code) {
+      var t = byTeks[code] || (byTeks[code] = {});
+      var c = t[P.period] || (t[P.period] = { answered: 0, scored: 0, correct: 0 });
+      c.answered++;
+      if (!r.guess) { c.scored++; if (r.right) c.correct++; }
+    });
+    if (r.guess) { s.guesses++; return; }
+    P.scored++; if (r.right) P.correct++;
+    var m = P.missed[r.question] || (P.missed[r.question] = { wrong: 0, total: 0 });
+    m.total++; if (!r.right) m.wrong++;
+  });
+  var overview = Object.keys(periods).sort(byPeriod_).map(function (p) {
+    var P = periods[p];
+    var played = Object.keys(P.students);
+    return {
+      period: p, roster: P.roster.length, played: played.length,
+      notPlayed: P.roster.filter(function (em) { return !P.students[em]; }).map(nameOf).sort(),
+      pct: P.scored ? Math.round(100 * P.correct / P.scored) : null, answered: P.answered,
+      flags: played.filter(function (em) { return P.students[em].guesses > 0; })
+        .sort(function (a, b) { return P.students[b].guesses - P.students[a].guesses; })
+        .map(function (em) { return [nameOf(em), P.students[em].guesses]; }),
+      missed: Object.keys(P.missed).filter(function (q) { return P.missed[q].wrong > 0; })
+        .sort(function (a, b) { return P.missed[b].wrong - P.missed[a].wrong || P.missed[b].total - P.missed[a].total; })
+        .slice(0, 5).map(function (q) { return [q, P.missed[q].wrong, P.missed[q].total]; })
+    };
+  });
+  var teksPeriods = Object.keys(periods).filter(function (p) { return Object.keys(periods[p].students).length; }).sort(byPeriod_);
+  var teks = Object.keys(byTeks).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); })
+    .map(function (code) {
+      return { teks: code, cells: teksPeriods.map(function (p) {
+        var c = byTeks[code][p];
+        return c ? { answered: c.answered, pct: c.scored ? Math.round(100 * c.correct / c.scored) : null } : null;
+      }) };
+    });
+
+  // IEP goal TEKS (Goals tab)
+  var goals = readGoals_();
+  var goalRows = [];
+  Object.keys(goals).forEach(function (em) {
+    var s = roster[em] || { name: nameFromEmail_(em), period: '' };
+    goals[em].forEach(function (code) {
+      var g = goalProgress_(results.filter(function (r) { return r.email === em; }), code);
+      goalRows.push({ email: em, name: s.name, period: s.period, teks: code, first: g.first, latest: g.latest,
+        firstDay: g.firstDay, latestDay: g.latestDay, answered: g.answered });
+    });
+  });
+  goalRows.sort(function (a, b) { return byPeriod_(a.period, b.period) || a.name.localeCompare(b.name); });
+
+  return { dates: dates.label, problem: dates.problem, overview: overview, teksPeriods: teksPeriods, teks: teks, goals: goalRows };
+}
+
+/** First-day vs latest-day % correct for one TEKS (guesses left out). */
+function goalProgress_(rows, code) {
+  var days = {}, answered = 0;
+  rows.forEach(function (r) {
+    if (r.teks.indexOf(code) < 0) return;
+    answered++;
+    if (r.guess || !r.day) return;
+    var d = days[r.day] || (days[r.day] = { scored: 0, correct: 0 });
+    d.scored++; if (r.right) d.correct++;
+  });
+  var keys = Object.keys(days).sort();
+  function pct(d) { return d && d.scored ? Math.round(100 * d.correct / d.scored) : null; }
+  return { answered: answered, first: keys.length ? pct(days[keys[0]]) : null, latest: keys.length ? pct(days[keys[keys.length - 1]]) : null,
+    firstDay: keys.length ? niceDay_(keys[0]) : '', latestDay: keys.length ? niceDay_(keys[keys.length - 1]) : '' };
+}
+
+/** Everything on one student's printable report. */
+function dashStudentReport(email) {
+  requireOwner_();
+  email = String(email || '').trim().toLowerCase();
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var tz = ss.getSpreadsheetTimeZone();
+  var roster = readRoster_();
+  var s = roster[email];
+  if (!s) return { ok: false, error: 'That student is not on the Roster.' };
+  var dates = reportDates_();
+  var mine = readResultsInDates_(dates).filter(function (r) { return r.email === email; });
+  var t = { answered: 0, scored: 0, correct: 0, guesses: 0, best: 0, days: {}, accom: {}, guessDays: {} };
+  var teks = {};
+  mine.forEach(function (r) {
+    t.answered++;
+    if (r.guess) { t.guesses++; if (r.day) t.guessDays[r.day] = (t.guessDays[r.day] || 0) + 1; }
+    else { t.scored++; if (r.right) t.correct++; }
+    if (r.diff > t.best) t.best = r.diff;
+    if (r.day) t.days[r.day] = true;
+    r.accom.forEach(function (a) { t.accom[a] = true; });
+    (r.teks.length ? r.teks : ['(no TEKS)']).forEach(function (code) {
+      var k = teks[code] || (teks[code] = { answered: 0, scored: 0, correct: 0, guesses: 0 });
+      k.answered++;
+      if (r.guess) k.guesses++; else { k.scored++; if (r.right) k.correct++; }
+    });
+  });
+  var songs = { count: 0, accTotal: 0, assists: {} };
+  var plays = ss.getSheetByName('Song Plays');
+  if (plays && plays.getLastRow() > 1) {
+    plays.getRange(2, 1, plays.getLastRow() - 1, PLAYS_HEADERS.length).getValues().forEach(function (r) {
+      if (String(r[1] || '').trim().toLowerCase() !== email) return;
+      var when = r[0] instanceof Date ? r[0] : new Date(r[0]);
+      if (!inDates_(when, dates)) return;
+      songs.count++;
+      songs.accTotal += Number(r[8]) || 0;
+      String(r[7] || '').split(',').forEach(function (a) { a = a.trim(); if (a) songs.assists[a] = true; });
+    });
+  }
+  var rosterAccom = [];
+  if (s.readAloud) rosterAccom.push('Read aloud');
+  if (s.extended) rosterAccom.push('Extended time');
+  if (s.reduced) rosterAccom.push('Reduced choices');
+  return {
+    ok: true, name: s.name, period: s.period, dates: dates.label, made: Utilities.formatDate(new Date(), tz, 'M/d/yyyy'),
+    rosterAccom: rosterAccom, answered: t.answered, pct: t.scored ? Math.round(100 * t.correct / t.scored) : null,
+    guesses: t.guesses, best: t.best ? DIFF_NAME[t.best] : '-', days: Object.keys(t.days).length, accomActive: Object.keys(t.accom),
+    goals: (readGoals_()[email] || []).map(function (code) { var g = goalProgress_(mine, code); g.teks = code; return g; }),
+    teks: Object.keys(teks).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); }).map(function (code) {
+      var k = teks[code]; return { teks: code, answered: k.answered, pct: k.scored ? Math.round(100 * k.correct / k.scored) : null, guesses: k.guesses };
+    }),
+    guessDays: Object.keys(t.guessDays).sort().map(function (d) { return niceDay_(d) + ' (' + t.guessDays[d] + ')'; }),
+    songs: { count: songs.count, avg: songs.count ? Math.round(songs.accTotal / songs.count) : null, assists: Object.keys(songs.assists) }
+  };
+}
+
+/** Adds IEP goal TEKS for a student on the Goals tab (merged with any already there). */
+function dashAddGoal(email, codes) {
+  requireOwner_();
+  email = String(email || '').trim().toLowerCase();
+  var list = String(codes || '').split(',').map(function (c) { return c.trim(); }).filter(String);
+  if (!email || !list.length) return { ok: false, error: 'Pick a student and type at least one TEKS.' };
+  var s = readRoster_()[email] || { name: nameFromEmail_(email) };
+  var sheet = getOrMakeSheet_('Goals', GOALS_HEADERS);
+  var row = findRow_(sheet, email);
+  if (row > 0) {
+    var have = String(sheet.getRange(row, 3).getValue() || '').split(',').map(function (c) { return c.trim(); }).filter(String);
+    list.forEach(function (c) { if (have.indexOf(c) < 0) have.push(c); });
+    sheet.getRange(row, 3).setValue(have.join(', '));
+  } else {
+    sheet.getRange(sheet.getLastRow() + 1, 1, 1, 3).setValues([[email, s.name, list.join(', ')]]);
+  }
+  return { ok: true, goals: readGoals_() };
+}
+
+/* ---------- Settings ---------- */
+function dashSetRadio(on) {
+  requireOwner_();
+  setRadio_(!!on);
+  return { ok: true, radio: radioOpen_() };
+}
+
+/** start and end are "yyyy-mm-dd" or "" (blank = all dates). */
+function dashSetDates(start, end) {
+  requireOwner_();
+  ensureReportSettings_();
+  function parse(v) {
+    v = String(v || '').trim();
+    if (!v) return '';
+    var m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  }
+  var a = parse(start), b = parse(end);
+  if (a === null || b === null) return { ok: false, error: 'Pick dates with the date boxes.' };
+  if (a && b && a > b) return { ok: false, error: 'The start date is after the end date.' };
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Settings');
+  var names = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues();
+  names.forEach(function (r, i) {
+    var n = String(r[0]).trim().toLowerCase();
+    if (n === 'report start date') sheet.getRange(i + 2, 2).setValue(a);
+    if (n === 'report end date') sheet.getRange(i + 2, 2).setValue(b);
+  });
+  return { ok: true, label: reportDates_().label };
+}
+
+/** The confirm words must be NEW SEASON. Archives Saves and Radio, then empties them. */
+function dashNewSeason(word) {
+  requireOwner_();
+  if (String(word || '').trim().toUpperCase() !== 'NEW SEASON') return { ok: false, error: 'Type NEW SEASON to confirm.' };
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var stamp = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd HHmm');
+  var moved = [];
+  [['Saves', SAVES_HEADERS], ['Radio', RADIO_HEADERS]].forEach(function (t) {
+    var sheet = ss.getSheetByName(t[0]);
+    if (!sheet || sheet.getLastRow() < 2) return;
+    sheet.copyTo(ss).setName(t[0] + ' archive ' + stamp);
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.max(t[1].length, sheet.getLastColumn())).clearContent();
+    moved.push(t[0]);
+  });
+  return { ok: true, moved: moved, stamp: stamp };
+}
+
+/** Shared songs on the Radio, newest first, for hiding or showing. */
+function dashRadioList() {
+  requireOwner_();
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Radio');
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var out = [];
+  if (sheet && sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, RADIO_HEADERS.length).getValues().forEach(function (r, i) {
+      if (!String(r[1] || '').trim()) return;
+      var when = r[0] instanceof Date ? r[0] : new Date(r[0]);
+      out.push({ row: i + 2, when: isNaN(when.getTime()) ? '' : Utilities.formatDate(when, tz, 'M/d h:mm a'),
+        email: String(r[1]), period: String(r[2] || ''), stage: String(r[3] || ''), song: String(r[4] || ''), hidden: yes_(r[6]) });
+    });
+  }
+  return out.reverse();
+}
+
+function dashHideSong(row, hide) {
+  requireOwner_();
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Radio');
+  row = Number(row);
+  if (!sheet || !(row >= 2) || row > sheet.getLastRow()) return { ok: false, error: 'That song was not found.' };
+  sheet.getRange(row, 7).setValue(hide ? 'Yes' : '');
+  return { ok: true };
+}
+
+/** Saves the web app link by hand (Links tab), in case Google reports the wrong one. */
+function dashSetWebAppUrl(url) {
+  requireOwner_();
+  url = String(url || '').trim().replace(/\?.*$/, '');
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) return { ok: false, error: 'That does not look like a web app link. It should start with https://script.google.com and end with /exec.' };
+  PropertiesService.getScriptProperties().setProperty('WEB_APP_URL', url);
+  return { ok: true, url: url };
+}

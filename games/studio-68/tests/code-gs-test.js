@@ -24,7 +24,8 @@ E.logPlay({song:'A B C',owner:'Own song',part:'Bass',level:'Easy',assists:'Slow 
 console.log('plays row',JSON.stringify(E.sheets['Song Plays'].data[1].map(String)));
 // radio off then on
 console.log('share while off',JSON.stringify(E.shareSong({name:'A B C',sel:{drums:'r_dr1'},stage:'DJ Comet'},'')));
-E.turnRadioOn();console.log('radio open',E.radioOpen_(),E.toasts.slice(-1)[0]);
+let blocked='';try{E.turnRadioOn()}catch(e){blocked=e.message}assert(blocked,'student must not turn Radio on');assert(!E.radioOpen_());console.log('student blocked from Turn Radio on:',blocked);
+E.email='teacher@x';E.turnRadioOn();E.email='jane.doe@x';console.log('radio open',E.radioOpen_(),E.toasts.slice(-1)[0]);
 console.log('share',JSON.stringify(E.shareSong({name:'A B C',sel:{drums:'r_dr1'},stage:'DJ Comet'},'')));
 E.shareSong({name:'A B C',sel:{drums:'r_dr2'},stage:'DJ Comet'},'');
 console.log('radio rows (same name replaces)',E.sheets.Radio.getLastRow()-1);
@@ -32,16 +33,16 @@ console.log('radio rows (same name replaces)',E.sheets.Radio.getLastRow()-1);
 E.email='sam.lee@x';E.registerStudent(3);console.log('classmate sees',JSON.stringify(E.getRadio('')));
 E.email='ana.ruiz@x';E.registerStudent(4);console.log('other period sees',E.getRadio('').songs.length);
 E.sheets.Radio.data[1][6]='Yes';E.email='sam.lee@x';console.log('after hide',E.getRadio('').songs.length);
-E.turnRadioOff();console.log('radio off getRadio',JSON.stringify(E.getRadio('')));
+E.email='teacher@x';E.turnRadioOff();E.email='sam.lee@x';console.log('radio off getRadio',JSON.stringify(E.getRadio('')));
 // backup codes
-E.makeBackupCodes();const code=E.sheets.Roster.data[1][7];
+E.email='teacher@x';E.makeBackupCodes();const code=E.sheets.Roster.data[1][7];
 E.email='';console.log('redeem',JSON.stringify(E.redeemBackupCode(code)).slice(0,160));
 E.email='sam.lee@x';console.log('wrong owner',E.redeemBackupCode(code).error);
 // code user (no google email) logs with email param
 E.email='';E.logAnswers([{email:'jane.doe@x',set:'S',tab:'T',difficulty:'Easy',question:'Q3',teks:'A.2',result:'Right'}]);
 console.log('code-user row email',E.sheets.Results.data[4][1],'period',E.sheets.Results.data[4][2]);
 // reports
-E.sheets.Goals.data[1]=['jane.doe@x','Jane','A.1',''];
+E.email='teacher@x';E.sheets.Goals.data[1]=['jane.doe@x','Jane','A.1',''];
 E.updateReports();console.log(E.toasts.slice(-1)[0]);
 console.log('summary',JSON.stringify(E.sheets.Summary.data.slice(0,3)));
 console.log('progress',JSON.stringify(E.sheets['Progress Report'].data.slice(1)));

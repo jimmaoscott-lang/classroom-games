@@ -23,16 +23,18 @@ function makeEnv(opts){
   getRange(r,c,nr,nc){return new Range(this,r,c,nr,nc);}
   getDataRange(){return new Range(this,1,1,Math.max(1,this.getLastRow()),Math.max(1,this.getLastColumn()));}
   getMaxRows(){return Math.max(1000,this.data.length);} getMaxColumns(){return Math.max(26,this.getLastColumn());} setColumnWidth(){}
-  setFrozenRows(){} copyTo(){const s=new Sheet('copy');s.data=JSON.parse(JSON.stringify(this.data));return {setName:n=>{s.name=n;sheets[n]=s;}};}
+  setFrozenRows(){} deleteRow(r){this.data.splice(r-1,1);} copyTo(){const s=new Sheet('copy');s.data=JSON.parse(JSON.stringify(this.data));return {setName:n=>{s.name=n;sheets[n]=s;}};}
  }
- const ss={getSheetByName:n=>sheets[n]||null,insertSheet:n=>(sheets[n]=new Sheet(n)),toast:m=>toasts.push(m),getSpreadsheetTimeZone:()=>'America/Chicago',setActiveSheet:()=>{}};
- const env={sheets,toasts,email:opts.email||'',
+ const ss={getSheets:()=>Object.values(sheets),deleteSheet:sh=>{delete sheets[sh.name]},getOwner:()=>({getEmail:()=>env.owner}),getEditors:()=>env.editors.map(e=>({getEmail:()=>e})),getSheetByName:n=>sheets[n]||null,insertSheet:n=>(sheets[n]=new Sheet(n)),toast:m=>toasts.push(m),getSpreadsheetTimeZone:()=>'America/Chicago',setActiveSheet:()=>{}};
+ const props={};const env={sheets,toasts,props,email:opts.email||'',owner:opts.owner||opts.email||'',editors:opts.editors||[],
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>{props[k]=v}})},
+  ScriptApp:{getService:()=>({getUrl:()=>opts.url||'https://script.google.com/a/macros/x/s/ABC/exec'})},
   SpreadsheetApp:{getActiveSpreadsheet:()=>ss,flush(){},newDataValidation:()=>{const b={list:null,requireValueInList(l){b.list=l;return b;},setAllowInvalid(){return b;},build(){return {list:b.list};}};return b;},getUi:()=>({alert:()=>'YES',Button:{YES:'YES'},ButtonSet:{YES_NO:1},createMenu(){return this;},addItem(){return this;},addSeparator(){return this;},addToUi(){}})},
-  Session:{getActiveUser:()=>({getEmail:()=>env.email})},
+  Session:{getActiveUser:()=>({getEmail:()=>env.email}),getEffectiveUser:()=>({getEmail:()=>env.owner})},
   LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
   Utilities:{formatDate:(d)=>d.toISOString().slice(0,10)},
   UrlFetchApp:{fetch:()=>({getResponseCode:()=>404,getContentText:()=>''})},
-  HtmlService:{createHtmlOutputFromFile:()=>({setTitle(){return this;},addMetaTag(){return this;}})},
+  HtmlService:{createHtmlOutputFromFile:f=>({file:f,setTitle(){return this;},addMetaTag(){return this;}}),createHtmlOutput:h=>({html:h,setTitle(){return this;},addMetaTag(){return this;},setWidth(){return this;},setHeight(){return this;}})},
   Logger:{log(){}}, console};
  vm.createContext(env);
  vm.runInContext(fs.readFileSync(opts.code,'utf8'),env);
