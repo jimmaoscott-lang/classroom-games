@@ -174,7 +174,15 @@ select{background:var(--panel2);color:var(--text);border:2px solid var(--muted);
 
 <section id="signin" class="screen center">
  <h1>Studio '68</h1>
+ <div class="card" id="teacherCard">
+  <h2>Who is your history teacher?</h2>
+  <div class="small" style="margin-bottom:10px">If your class has two teachers, pick your main teacher.</div>
+  <div class="btnGrid" id="teacherGrid"></div>
+  <div style="margin-top:12px"><button class="linkBtn" id="noTeacherBtn" style="font-size:14px">My teacher isn't listed</button></div>
+  <div class="msg" id="teacherMsg"></div>
+ </div>
  <div class="card" id="periodCard">
+  <div class="small" id="pickedTeacher" style="margin-bottom:6px"></div>
   <h2>Which class period are you in?</h2>
   <div class="btnGrid" id="periodGrid"></div>
   <div class="msg" id="periodMsg"></div>
@@ -280,7 +288,7 @@ select{background:var(--panel2);color:var(--text);border:2px solid var(--muted);
 
 <div class="modal" id="radioModal"><div class="modalBox" style="width:min(560px,100%)">
  <h2>📻 Studio '68 Radio</h2>
- <div class="sub">Songs shared by your class period. Play any of them on the highway.</div>
+ <div class="sub">Songs shared by your class (same teacher and period). Play any of them on the highway.</div>
  <div class="radioList" id="radioList"></div>
  <div class="mrow"><button class="ghost" id="radioClose">Close</button></div>
 </div></div>
@@ -310,7 +318,7 @@ select{background:var(--panel2);color:var(--text);border:2px solid var(--muted);
 </div></section>
 <script>
 document.getElementById('loadMsg').textContent='Step 1 of 3: loading game code...';
-var __beat=0;setInterval(function(){__beat++;var b=document.getElementById('loadBeat');if(b)b.textContent='Build 1.6 · '+__beat+' s';},1000);
+var __beat=0;setInterval(function(){__beat++;var b=document.getElementById('loadBeat');if(b)b.textContent='Build 1.7 · '+__beat+' s';},1000);
 // Shows any startup problem on screen so it can be reported (runs before the main game script).
 window.onerror=function(msg,src,line,col){var el=document.getElementById('loadMsg');
  if(el&&document.getElementById('loading').classList.contains('active'))el.textContent='Startup problem: '+msg+' (line '+line+':'+col+')';};

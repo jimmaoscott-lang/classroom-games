@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio '68 Teacher Dashboard (Mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Righteous&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b0b2e;--panel:#2a1347;--panel2:#341a57;--orange:#ff8c2a;--mustard:#ffd23f;--teal:#2ad4c4;--pink:#ff4f9a;--text:#f6ecff;--muted:#bba7d6;--green:#3ddc84;--yellow:#ffd23f;--red:#ff5a6e;--edit:#5a4a10}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--text);min-height:100vh;background:radial-gradient(ellipse at top,#3a1660 0%,var(--bg) 60%) fixed;font-size:15px}
+button{font-family:inherit;cursor:pointer}
+h1,h2,h3,.display{font-family:Righteous,sans-serif;font-weight:400;letter-spacing:.5px}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 20px 90px}
+header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.vinyl{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle,var(--orange) 0 18%,#111 19% 30%,#222 31% 100%);box-shadow:0 0 0 3px #000,0 4px 14px rgba(0,0,0,.5)}
+header.top h1{margin:0;font-size:30px;background:linear-gradient(90deg,var(--mustard),var(--orange),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+header.top .who{margin-left:auto;font-size:13px;color:var(--muted);text-align:right}
+header.top .who b{color:var(--teal)}
+.mockflag{display:inline-block;font-size:12px;background:rgba(255,79,154,.18);border:1px dashed var(--pink);color:var(--pink);padding:4px 10px;border-radius:12px;margin-top:4px}
+nav.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 14px;border-bottom:2px solid rgba(255,255,255,.08);padding-bottom:10px}
+nav.tabs button{background:var(--panel2);color:var(--text);border:2px solid transparent;border-radius:24px;padding:10px 20px;font-weight:800;font-size:15px}
+nav.tabs button.on{background:linear-gradient(90deg,var(--orange),var(--pink));color:#fff;box-shadow:0 4px 14px rgba(255,79,154,.35)}
+nav.tabs button:hover:not(.on){border-color:var(--teal)}
+.panel{background:var(--panel);border-radius:18px;padding:20px 22px;margin-bottom:16px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.panel h2{margin:0 0 4px;font-size:24px;color:var(--teal)}
+.panel h3{margin:0 0 8px;font-size:19px;color:var(--mustard)}
+.sub{color:var(--muted);font-size:14px;margin:0 0 14px;line-height:1.45}
+.btn{border:0;border-radius:24px;padding:11px 20px;font-weight:800;font-size:15px;background:var(--panel2);color:var(--text);border:2px solid var(--teal)}
+.btn.main{background:linear-gradient(90deg,var(--orange),var(--pink));border-color:transparent;color:#fff}
+.btn.teal{background:var(--teal);color:#1b0b2e;border-color:var(--teal)}
+.btn.danger{background:transparent;border-color:var(--red);color:var(--red)}
+.btn.danger.fill{background:var(--red);color:#fff}
+.btn.small{padding:6px 12px;font-size:13px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:var(--panel2);color:var(--text);border:2px solid transparent;border-radius:18px;padding:6px 14px;font-weight:600;font-size:13px}
+.chip.on{border-color:var(--mustard);color:var(--mustard)}
+/* start here */
+.start{background:linear-gradient(135deg,rgba(42,212,196,.18),rgba(255,79,154,.14));border:2px solid var(--teal)}
+.start ol{margin:6px 0 10px 20px;padding:0;line-height:1.8}
+/* tables */
+.tablewrap{overflow-x:auto;border-radius:12px;border:1px solid rgba(255,255,255,.08)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:var(--panel2);color:var(--mustard);text-align:left;padding:10px;font-weight:800;font-size:13px;white-space:nowrap;position:sticky;top:0}
+td{padding:4px 6px;border-top:1px solid rgba(255,255,255,.06);vertical-align:middle}
+td input[type=text],td select,td textarea{width:100%;background:transparent;border:1px solid transparent;color:var(--text);font:inherit;padding:7px 6px;border-radius:6px}
+td textarea{resize:vertical;min-height:36px;line-height:1.3}
+td input[type=text]:hover,td select:hover,td textarea:hover{border-color:rgba(255,255,255,.18)}
+td input[type=text]:focus,td select:focus,td textarea:focus{outline:none;border-color:var(--teal);background:rgba(0,0,0,.2)}
+td select option{background:var(--panel)}
+td.ck{text-align:center}
+td.ck input{width:22px;height:22px;accent-color:var(--teal);cursor:pointer}
+td.changed,td.changed input,td.changed select,td.changed textarea{background:var(--edit)!important}
+tr.newrow td{background:rgba(42,212,196,.10)}
+.code{font-family:ui-monospace,Consolas,monospace;font-weight:800;letter-spacing:1px;color:var(--mustard)}
+.trash{background:none;border:1px solid rgba(255,90,110,.5);color:var(--red);border-radius:12px;padding:5px 10px;font-size:12px;font-weight:800}
+.flag{display:inline-block;background:rgba(255,90,110,.18);color:var(--red);border-radius:10px;padding:2px 8px;font-size:12px;font-weight:800;white-space:nowrap}
+.ok{color:var(--green);font-weight:800}
+/* save bar */
+#saveBar{position:fixed;left:0;right:0;bottom:0;background:#3d300a;border-top:3px solid var(--mustard);padding:12px 20px;display:none;z-index:20}
+#saveBar .wrapin{max-width:1180px;margin:0 auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#saveBar b{color:var(--mustard)}
+/* sets */
+.setsGrid{display:grid;grid-template-columns:290px 1fr;gap:16px}
+.setsGrid>*{min-width:0}
+@media(max-width:860px){.setsGrid{grid-template-columns:1fr}}
+.setItem{background:var(--panel2);border:2px solid transparent;border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.setItem.on{border-color:var(--mustard)}
+.setItem .nm{font-weight:800}
+.setItem .meta{font-size:12px;color:var(--muted);margin-top:3px}
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;cursor:pointer;user-select:none}
+.switch .track{width:44px;height:24px;border-radius:12px;background:#555;position:relative;transition:.2s}
+.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.switch.on .track{background:var(--green)}
+.switch.on .track::after{left:23px}
+/* reports */
+.bar{display:inline-block;height:12px;border-radius:6px;vertical-align:middle;margin-right:8px;min-width:4px}
+.bar.g{background:var(--green)}.bar.y{background:var(--yellow)}.bar.r{background:var(--red)}
+.pct{display:flex;align-items:center;white-space:nowrap}
+.pct .barbox{width:120px;background:rgba(255,255,255,.08);border-radius:6px;margin-right:8px}
+.pct .barbox .bar{margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 14px}
+.kpi{background:var(--panel2);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font-family:Righteous,sans-serif;font-size:28px;color:var(--mustard);font-weight:400}
+.kpi span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.period{border-top:2px solid rgba(255,255,255,.08);padding-top:14px;margin-top:14px}
+.period:first-of-type{border-top:0;margin-top:0;padding-top:0}
+.missed li{margin-bottom:6px;line-height:1.4}
+.empty{text-align:center;padding:30px 20px;color:var(--muted);background:rgba(255,255,255,.03);border:2px dashed rgba(255,255,255,.12);border-radius:14px}
+.empty b{display:block;color:var(--text);font-size:17px;margin-bottom:6px}
+label.f{display:block;font-size:13px;font-weight:800;color:var(--muted);margin:10px 0 4px}
+input.big,select.big,textarea.big{background:var(--panel2);border:2px solid rgba(255,255,255,.12);color:var(--text);font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;width:100%}
+input.big:focus,select.big:focus,textarea.big:focus{outline:none;border-color:var(--teal)}
+select.big option{background:var(--panel)}
+input[type=date].big{color-scheme:dark;max-width:220px}
+.linkbox{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel2);border-radius:12px;padding:12px 14px;margin:8px 0 4px}
+.linkbox code{flex:1;min-width:240px;font-size:13px;color:var(--teal);word-break:break-all}
+/* guide */
+.guideGrid{display:grid;grid-template-columns:250px 1fr;gap:16px}
+@media(max-width:860px){.guideGrid{grid-template-columns:1fr}}
+.toc button{display:block;width:100%;text-align:left;background:var(--panel2);color:var(--text);border:2px solid transparent;border-radius:12px;padding:10px 12px;margin-bottom:6px;font-weight:600;font-size:14px}
+.toc button.on{border-color:var(--mustard);color:var(--mustard)}
+.guide ol.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.guide ol.steps li{counter-increment:s;position:relative;padding:10px 12px 10px 52px;background:var(--panel2);border-radius:12px;margin-bottom:8px;line-height:1.5}
+.guide ol.steps li::before{content:counter(s);position:absolute;left:12px;top:10px;width:28px;height:28px;border-radius:50%;background:var(--teal);color:#1b0b2e;font-weight:800;display:flex;align-items:center;justify-content:center}
+.guide .tip{background:rgba(255,210,63,.12);border-left:4px solid var(--mustard);padding:10px 14px;border-radius:8px;margin:10px 0;line-height:1.5}
+.guide kbd{background:#000;border:1px solid #555;border-radius:5px;padding:1px 6px;font-size:13px}
+/* modal */
+#modalBack{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+#modal{background:var(--panel);border-radius:18px;padding:22px 24px;max-width:640px;width:100%;max-height:90vh;overflow:auto;border:2px solid var(--teal)}
+#modal.danger{border-color:var(--red)}
+#modal h2{margin:0 0 8px;color:var(--teal);font-size:24px}
+#modal.danger h2{color:var(--red)}
+#toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:var(--teal);color:#1b0b2e;font-weight:800;padding:10px 20px;border-radius:20px;display:none;z-index:60}
+/* code cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.card{background:#fff;color:#111;border:2px dashed #888;border-radius:10px;padding:12px}
+.card .t{font-family:Righteous,sans-serif;font-size:15px}
+.card .n{font-weight:800;margin-top:6px}
+.card .c{font-family:ui-monospace,Consolas,monospace;font-size:24px;font-weight:800;letter-spacing:3px;margin:4px 0}
+.card .s{font-size:11px;color:#444}
+/* student report (screen) */
+.sr{background:#fff;color:#111;border-radius:12px;padding:26px 30px;max-width:800px;margin:0 auto}
+.sr h1{font-family:Righteous,sans-serif;font-weight:400;margin:0;font-size:26px}
+.sr h4{background:#e5e1ef;margin:16px 0 6px;padding:5px 8px;font-size:13px;letter-spacing:1px}
+.sr table{font-size:13px;color:#111}
+.sr th{background:#f1eef7;color:#111;position:static}
+.sr td{border-top:1px solid #ddd;padding:5px 8px}
+.sr .meta{display:flex;justify-content:space-between;flex-wrap:wrap;font-size:13px;margin-top:6px;gap:6px}
+.sr .pct .barbox{background:#eee}
+.sr .bar.g{background:#2a9d5b}.sr .bar.y{background:#d9a800}.sr .bar.r{background:#d63a4e}
+.hidden{display:none!important}
+@media print{
+  @page{size:portrait;margin:0.4in}
+  body{background:#fff!important;color:#000}
+  body *{visibility:hidden}
+  #printArea,#printArea *{visibility:visible}
+  #printArea{position:absolute;left:0;top:0;width:100%}
+  .sr{padding:0;max-width:none;border-radius:0}
+  .sr .bar{background:#555!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sr .pct .barbox{background:#ddd!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="vinyl"></div>
+    <div>
+      <h1>Studio '68 Teacher Dashboard</h1>
+      <div class="mockflag">MOCKUP: made-up sample data. Nothing here saves.</div>
+    </div>
+    <div class="who">Signed in as the Sheet owner<br><b>teacher@brazosportisd.net</b></div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="roster" class="on">Roster</button>
+    <button data-tab="sets">Question Sets</button>
+    <button data-tab="reports">Reports</button>
+    <button data-tab="settings">Settings</button>
+    <button data-tab="links">Links</button>
+    <button data-tab="guide">User Guide</button>
+  </nav>
+
+  <div class="panel start" id="startCard">
+    <h2>Start here</h2>
+    <p class="sub" style="margin-bottom:4px">New to Studio '68? Do these in order. Each one takes a minute or two.</p>
+    <ol>
+      <li><b>Roster:</b> add your students, or check the ones already there. Turn on accommodations.</li>
+      <li><b>Question Sets:</b> open at least one set so students can play it.</li>
+      <li><b>Links:</b> copy the test link and try the game yourself.</li>
+      <li><b>Links:</b> copy the student link and post it in Google Classroom.</li>
+    </ol>
+    <div class="row"><button class="btn teal" onclick="showTab('guide')">Open the User Guide</button><button class="btn" onclick="document.getElementById('startCard').classList.add('hidden')">Got it, hide this</button></div>
+  </div>
+
+  <!-- ROSTER -->
+  <section id="tab-roster">
+    <div class="panel">
+      <div class="row">
+        <div><h2>Roster</h2><p class="sub">Click any box to change it. Changed boxes turn yellow until you click <b>Save changes</b>.</p></div>
+        <div class="spacer"></div>
+        <button class="btn main" onclick="addStudent()">+ Add a student</button>
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <span style="font-size:13px;color:var(--muted);font-weight:800">Class period:</span>
+        <div class="chips" id="periodChips"></div>
+        <div class="spacer"></div>
+        <button class="btn small" onclick="makeCodes()">Make backup codes</button>
+        <button class="btn small" onclick="showCards()">Print code cards</button>
+      </div>
+      <div class="tablewrap"><table id="rosterTable">
+        <thead><tr><th>Student name</th><th>School email</th><th>Period</th><th title="Questions and choices are read out loud">Read aloud</th><th title="More time before guess checks; highway starts on Slow">Extended time</th><th title="Fewer answer choices">Reduced choices</th><th>Backup code</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div id="rosterEmpty" class="empty hidden" style="margin-top:12px"><b>No students in this class period yet.</b>Click "+ Add a student," or students are added on their own the first time they sign in to the game and pick this period.</div>
+    </div>
+    <div class="panel hidden" id="cardsPanel">
+      <div class="row"><div><h2>Backup code cards</h2><p class="sub">Print, cut on the dashed lines, and hand out. A student types the code if Google sign-in fails.</p></div><div class="spacer"></div><button class="btn teal" onclick="toast('Opens the print window (portrait)')">Print cards</button><button class="btn" onclick="document.getElementById('cardsPanel').classList.add('hidden')">Close</button></div>
+      <div class="cards" id="cards"></div>
+    </div>
+  </section>
+
+  <!-- SETS -->
+  <section id="tab-sets" class="hidden">
+    <div class="setsGrid">
+      <div class="panel">
+        <h2>Question sets</h2>
+        <p class="sub">Students only see <b>Open</b> sets.</p>
+        <div id="setList"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn main" onclick="newSet()">+ New set</button>
+          <button class="btn" onclick="importSet()">Import a set</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="row">
+          <div><h2 id="setTitle"></h2><p class="sub" id="setSub"></p></div>
+          <div class="spacer"></div>
+          <span class="switch" id="openSwitch" onclick="toggleOpen()"><span class="track"></span><span id="openWord"></span></span>
+        </div>
+        <div class="row" style="margin-bottom:10px">
+          <button class="btn small teal" onclick="addQuestion()">+ Add a question</button>
+          <span id="tekWarn"></span>
+          <div class="spacer"></div>
+          <button class="btn small danger" onclick="deleteSet()">Delete this set</button>
+        </div>
+        <div class="tablewrap"><table id="qTable">
+          <thead><tr><th style="min-width:240px">Question</th><th style="min-width:150px">Correct answer</th><th style="min-width:130px">Wrong 1</th><th style="min-width:130px">Wrong 2</th><th style="min-width:130px">Wrong 3</th><th style="min-width:130px">Wrong 4 (Hard)</th><th style="min-width:100px">Resource tag</th><th style="min-width:160px">TEKS</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REPORTS -->
+  <section id="tab-reports" class="hidden">
+    <div class="panel">
+      <div class="row">
+        <div class="chips" id="reportChips">
+          <button class="chip on" data-r="overview">Class Overview</button>
+          <button class="chip" data-r="student">Student Report</button>
+          <button class="chip" data-r="teks">Progress by TEKS</button>
+          <button class="chip" data-r="goals">IEP goal TEKS</button>
+        </div>
+        <div class="spacer"></div>
+        <span style="font-size:13px;color:var(--muted)">Dates: <b style="color:var(--text)">Nov 1 to Dec 1, 2026</b> (change in Settings)</span>
+        <button class="btn small teal" onclick="toast('Reports refreshed')">Refresh</button>
+      </div>
+    </div>
+
+    <div id="r-overview" class="panel"></div>
+
+    <div id="r-student" class="panel hidden">
+      <div class="row" style="margin-bottom:14px">
+        <div style="min-width:280px;flex:1;max-width:420px"><label class="f" style="margin-top:0">Pick a student</label><select class="big" id="srPick" onchange="renderStudent()"></select></div>
+        <div class="spacer"></div>
+        <button class="btn main" onclick="try{window.print()}catch(e){};toast('Opens the print window (portrait, one page)')">Print (one portrait page)</button>
+      </div>
+      <div id="printArea"></div>
+    </div>
+
+    <div id="r-teks" class="panel hidden"></div>
+    <div id="r-goals" class="panel hidden"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="hidden">
+    <div class="panel">
+      <h2>Radio</h2>
+      <p class="sub">When the Radio is on, students can share songs with their class period and play each other's songs. When it is off, the Radio button is hidden in the game.</p>
+      <span class="switch on" id="radioSwitch" onclick="this.classList.toggle('on');document.getElementById('radioWord').textContent=this.classList.contains('on')?'Radio is ON':'Radio is OFF';toast('Saved')"><span class="track"></span><span id="radioWord">Radio is ON</span></span>
+      <div style="margin-top:14px"><button class="btn small" onclick="showTab('radioList')">See and hide shared songs</button></div>
+    </div>
+    <div class="panel">
+      <h2>Report dates</h2>
+      <p class="sub">Class Overview and Student Report only count answers between these dates. Leave both blank to use all dates. Handy for a grading period or an ARD date range.</p>
+      <div class="row">
+        <div><label class="f">Start date</label><input type="date" class="big" value="2026-11-01"></div>
+        <div><label class="f">End date</label><input type="date" class="big" value="2026-12-01"></div>
+        <div style="align-self:flex-end"><button class="btn teal" onclick="toast('Saved')">Save dates</button> <button class="btn" onclick="toast('Dates cleared: all dates')">Use all dates</button></div>
+      </div>
+    </div>
+    <div class="panel" style="border:2px solid rgba(255,90,110,.5)">
+      <h2 style="color:var(--red)">New season</h2>
+      <p class="sub">Wipes every student's records, unlocked packs and riffs, songs, and Radio posts so everyone starts fresh. <b>Answers in Results, the Roster, and question sets are kept.</b> This cannot be undone.</p>
+      <button class="btn danger" onclick="newSeason()">Start a new season...</button>
+    </div>
+  </section>
+
+  <!-- LINKS -->
+  <section id="tab-links" class="hidden">
+    <div class="panel">
+      <h2>Student link</h2>
+      <p class="sub">Give this link to students. Post it in Google Classroom, put it on a Google Site, or share it any other way. Students sign in with their school Google account.</p>
+      <div class="linkbox"><code>https://script.google.com/a/macros/brazosportisd.net/s/YOUR-WEB-APP-ID/exec</code><button class="btn teal" onclick="toast('Student link copied')">Copy</button></div>
+    </div>
+    <div class="panel">
+      <h2>Test link (only for you)</h2>
+      <p class="sub">Opens the newest version of the game so you can try changes before students see them. Do not give this link to students.</p>
+      <div class="linkbox"><code>https://script.google.com/a/macros/brazosportisd.net/s/YOUR-WEB-APP-ID/exec?test=1</code><button class="btn teal" onclick="toast('Test link copied')">Copy</button><button class="btn" onclick="toast('Opens in a new tab')">Open</button></div>
+    </div>
+    <div class="panel">
+      <h2>This dashboard</h2>
+      <p class="sub">Bookmark this so you can come back. Only the Sheet owner can open it.</p>
+      <div class="linkbox"><code>https://script.google.com/a/macros/brazosportisd.net/s/YOUR-WEB-APP-ID/exec?teacher=1</code><button class="btn teal" onclick="toast('Dashboard link copied')">Copy</button></div>
+    </div>
+  </section>
+
+  <!-- GUIDE -->
+  <section id="tab-guide" class="hidden">
+    <div class="guideGrid">
+      <div class="panel toc" id="toc"></div>
+      <div class="panel guide" id="guideBody"></div>
+    </div>
+  </section>
+
+  <section id="tab-radioList" class="hidden">
+    <div class="panel">
+      <div class="row"><h2>Shared songs on the Radio</h2><div class="spacer"></div><button class="btn" onclick="showTab('settings')">Back to Settings</button></div>
+      <p class="sub">Hide a song to take it off the Radio. Students never see who hid it.</p>
+      <div class="tablewrap"><table><thead><tr><th>Shared</th><th>Period</th><th>Stage name</th><th>Song name</th><th>Shown?</th></tr></thead><tbody>
+        <tr><td>11/20 10:14</td><td>1</td><td>Velvet Thunder</td><td>Electric Highway Blues</td><td><span class="switch on" onclick="this.classList.toggle('on')"><span class="track"></span></span></td></tr>
+        <tr><td>11/21 13:02</td><td>5</td><td>Cosmic Sparrow</td><td>Golden River Shuffle</td><td><span class="switch on" onclick="this.classList.toggle('on')"><span class="track"></span></span></td></tr>
+      </tbody></table></div>
+    </div>
+  </section>
+</div>
+
+<div id="saveBar"><div class="wrapin"><b id="saveCount"></b><span style="font-size:14px">Your changes are not in the Sheet yet.</span><div class="spacer"></div><button class="btn" onclick="undoAll()">Undo changes</button><button class="btn main" onclick="saveAll()">Save changes</button></div></div>
+<div id="modalBack"><div id="modal"></div></div>
+<div id="toast"></div>
+
+<script>
+// ---------- made-up sample data (not real students) ----------
+const roster=[
+ {name:'Avery Example',email:'avery.example@brazosportisd.net',period:'1',ra:true,et:false,rc:false,code:'K7M2Q'},
+ {name:'Jordan Sample',email:'jordan.sample@brazosportisd.net',period:'1',ra:false,et:true,rc:true,code:'P4T9X'},
+ {name:'Riley Testcase',email:'riley.testcase@brazosportisd.net',period:'1',ra:false,et:false,rc:false,code:''},
+ {name:'Casey Demo',email:'casey.demo@brazosportisd.net',period:'5',ra:true,et:true,rc:false,code:'H3W8L'},
+ {name:'Morgan Mockup',email:'morgan.mockup@brazosportisd.net',period:'5',ra:false,et:false,rc:false,code:'R6N2D'}
+];
+const periods=['All','1','5','7'];
+let curPeriod='All';
+const teksList=['113.41(c)(8)(A)','113.41(c)(8)(B)','113.41(c)(8)(C)','113.41(c)(8)(D)','113.41(c)(9)(A)','113.41(c)(9)(B)'];
+const sets=[
+ {name:'Cold War Beginnings',tab:'Sample Vietnam Era',open:true,qs:[
+  ['Why did the launch of Sputnik frighten many Americans?','It showed the Soviets could reach the U.S. with missiles','It ended the Korean War','It started the Marshall Plan','It caused the Red Scare to end','','Sputnik reading','113.41(c)(8)(A)'],
+  ['In 1949, communist forces led by Mao Zedong won the civil war in China. How did this affect U.S. foreign policy?','The U.S. worked harder to contain communism in Asia','The U.S. left the United Nations','The U.S. ended the draft','The U.S. stopped aid to Europe','The U.S. recognized Mao right away','Containment notes','113.41(c)(8)(B)'],
+  ['In 1961, Cuban exiles trained by the CIA invaded Cuba at the Bay of Pigs. What was the result?','The invasion failed','Castro was removed from power','Cuba joined NATO','The Soviets left Cuba','','','']
+ ]},
+ {name:'Civil Rights Movement',tab:'Civil Rights',open:false,qs:[]}
+];
+let curSet=0;
+const overview=[
+ {p:'1',roster:3,played:2,notPlayed:['Riley Testcase'],pct:86,answered:47,flags:[['Jordan Sample',3]],missed:[['Why did the launch of Sputnik frighten many Americans?',1,2],['In 1949, communist forces led by Mao Zedong won the civil war in China. How did this affect U.S. foreign policy?',1,1],['In 1961, Cuban exiles trained by the CIA invaded Cuba at the Bay of Pigs. What was the result?',1,1]]},
+ {p:'5',roster:2,played:2,notPlayed:[],pct:64,answered:31,flags:[],missed:[['The Southeast Asia Treaty Organization (SEATO) was formed in 1954 to',3,5]]},
+ {p:'7',roster:0,played:0,notPlayed:[],pct:null,answered:0,flags:[],missed:[]}
+];
+
+// ---------- helpers ----------
+const $=id=>document.getElementById(id);
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',1800)}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function color(p){return p>=80?'g':p>=60?'y':'r'}
+function pctCell(p){if(p==null)return '<span style="color:var(--muted)">-</span>';return `<span class="pct"><span class="barbox"><span class="bar ${color(p)}" style="width:${p}%"></span></span>${p}%</span>`}
+function modal(html,danger){$('modal').innerHTML=html;$('modal').className=danger?'danger':'';$('modalBack').style.display='flex'}
+function closeModal(){$('modalBack').style.display='none'}
+
+// ---------- tabs ----------
+function showTab(t){
+  document.querySelectorAll('section[id^=tab-]').forEach(s=>s.classList.toggle('hidden',s.id!=='tab-'+t));
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t||(t==='radioList'&&b.dataset.tab==='settings')));
+  window.scrollTo(0,0);
+}
+$('tabs').onclick=e=>{if(e.target.dataset.tab){const t=e.target.dataset.tab;if(dirty()){modal(`<h2>You have unsaved changes</h2><p class="sub">Save them before leaving this tab?</p><div class="row"><div class="spacer"></div><button class="btn" onclick="closeModal();undoAll();showTab('${t}')">Leave without saving</button><button class="btn main" onclick="closeModal();saveAll();showTab('${t}')">Save and go</button></div>`);return}showTab(t)}};
+
+// ---------- unsaved changes ----------
+function dirty(){return document.querySelectorAll('td.changed,tr.newrow').length}
+function markChanged(el){el.closest('td').classList.add('changed');updateBar()}
+function updateBar(){const n=dirty();$('saveBar').style.display=n?'block':'none';$('saveCount').textContent=n+(n===1?' unsaved change':' unsaved changes')}
+function saveAll(){document.querySelectorAll('td.changed').forEach(td=>td.classList.remove('changed'));document.querySelectorAll('tr.newrow').forEach(tr=>tr.classList.remove('newrow'));updateBar();toast('Saved to the Sheet')}
+function undoAll(){renderRoster();renderSet();updateBar();toast('Changes undone')}
+window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=''}});
+
+// ---------- roster ----------
+function renderChips(){$('periodChips').innerHTML=periods.map(p=>`<button class="chip ${p===curPeriod?'on':''}" onclick="curPeriod='${p}';renderChips();renderRoster()">${p==='All'?'All':'Period '+p}</button>`).join('')}
+function renderRoster(){
+  const rows=roster.map((s,i)=>({s,i})).filter(o=>curPeriod==='All'||o.s.period===curPeriod);
+  $('rosterTable').querySelector('tbody').innerHTML=rows.map(({s,i})=>`<tr>
+   <td><input type="text" value="${esc(s.name)}" oninput="markChanged(this)"></td>
+   <td><input type="text" value="${esc(s.email)}" oninput="markChanged(this)"></td>
+   <td style="width:80px"><input type="text" value="${s.period}" oninput="markChanged(this)"></td>
+   <td class="ck"><input type="checkbox" ${s.ra?'checked':''} onchange="markChanged(this)"></td>
+   <td class="ck"><input type="checkbox" ${s.et?'checked':''} onchange="markChanged(this)"></td>
+   <td class="ck"><input type="checkbox" ${s.rc?'checked':''} onchange="markChanged(this)"></td>
+   <td>${s.code?`<span class="code">${s.code}</span>`:'<span style="color:var(--muted);font-size:13px">none yet</span>'}</td>
+   <td><button class="trash" onclick="removeStudent(${i})">Remove</button></td></tr>`).join('');
+  $('rosterEmpty').classList.toggle('hidden',rows.length>0);
+  $('rosterTable').closest('.tablewrap').classList.toggle('hidden',rows.length===0);
+}
+function addStudent(){
+  modal(`<h2>Add a student</h2><p class="sub">Students are also added on their own the first time they sign in and pick a class period.</p>
+   <label class="f">Student name</label><input class="big" id="nName" placeholder="First Last">
+   <label class="f">School email</label><input class="big" id="nEmail" placeholder="name@brazosportisd.net">
+   <label class="f">Class period</label><input class="big" id="nPer" placeholder="1" style="max-width:120px">
+   <label class="f">Accommodations</label>
+   <div class="row"><label><input type="checkbox"> Read aloud</label><label><input type="checkbox"> Extended time</label><label><input type="checkbox"> Reduced choices</label></div>
+   <div class="row" style="margin-top:18px"><div class="spacer"></div><button class="btn" onclick="closeModal()">Cancel</button><button class="btn main" onclick="closeModal();roster.push({name:$('nName').value||'New Student',email:$('nEmail').value,period:$('nPer').value||'1',ra:false,et:false,rc:false,code:''});renderRoster();document.querySelector('#rosterTable tbody tr:last-child').classList.add('newrow');updateBar()">Add to the list</button></div>`)
+}
+function removeStudent(i){
+  const s=roster[i];
+  modal(`<h2>Remove ${esc(s.name)}?</h2><p class="sub">This takes ${esc(s.name)} off the Roster. Answers already in Results stay, so old reports still work. If ${esc(s.name)} signs in again, the game will ask to pick a class period.</p>
+   <div class="row"><div class="spacer"></div><button class="btn" onclick="closeModal()">Keep student</button><button class="btn danger fill" onclick="closeModal();roster.splice(${i},1);renderRoster();toast('Removed')">Remove</button></div>`,true)
+}
+function makeCodes(){
+  const missing=roster.filter(s=>!s.code).length;
+  modal(`<h2>Make backup codes</h2><p class="sub">${missing?`${missing} student${missing>1?'s do':' does'} not have a code yet. Students who already have a code keep it.`:'Every student already has a code.'}</p>
+   <div class="row"><div class="spacer"></div><button class="btn" onclick="closeModal()">Cancel</button><button class="btn main" ${missing?'':'disabled'} onclick="closeModal();roster.forEach(s=>{if(!s.code)s.code='Z5B1C'});renderRoster();toast('Codes made')">Make ${missing} code${missing===1?'':'s'}</button></div>`)
+}
+function showCards(){
+  const list=roster.filter(s=>(curPeriod==='All'||s.period===curPeriod)&&s.code);
+  $('cards').innerHTML=list.map(s=>`<div class="card"><div class="t">Studio '68 backup code</div><div class="n">${esc(s.name)} (Period ${s.period})</div><div class="c">${s.code}</div><div class="s">Use only if Google sign-in does not work. Keep this card private.</div></div>`).join('')||'<div class="empty"><b>No codes to print.</b>Click "Make backup codes" first.</div>';
+  $('cardsPanel').classList.remove('hidden');$('cardsPanel').scrollIntoView({behavior:'smooth'});
+}
+
+// ---------- sets ----------
+function renderSets(){
+  $('setList').innerHTML=sets.map((s,i)=>`<div class="setItem ${i===curSet?'on':''}" onclick="curSet=${i};renderSets();renderSet()"><div class="nm">${esc(s.name)}</div><div class="meta">${s.qs.length} questions &middot; ${s.open?'<span class="ok">Open</span>':'Closed'}</div></div>`).join('');
+}
+function renderSet(){
+  const s=sets[curSet];
+  $('setTitle').textContent=s.name;
+  $('setSub').innerHTML=`${s.qs.length} questions. Click any box to edit. Wrong 4 is only used on Hard.`;
+  $('openSwitch').classList.toggle('on',s.open);$('openWord').textContent=s.open?'Open to students':'Closed';
+  const missing=s.qs.filter(q=>!q[7]).length;
+  $('tekWarn').innerHTML=missing?`<span class="flag">${missing} question${missing>1?'s need':' needs'} a TEKS</span>`:'';
+  const tb=$('qTable').querySelector('tbody');
+  if(!s.qs.length){tb.innerHTML=`<tr><td colspan="9"><div class="empty" style="margin:10px 0"><b>This set has no questions yet.</b>Click "+ Add a question," or use "Import a set" to paste questions from another game.</div></td></tr>`;return}
+  tb.innerHTML=s.qs.map((q,i)=>`<tr>${q.slice(0,7).map((v,j)=>`<td>${j===0?`<textarea rows="2" oninput="markChanged(this)">${esc(v)}</textarea>`:`<input type="text" value="${esc(v)}" ${j===1&&!v?'style="border-color:var(--red)"':''} oninput="markChanged(this)">`}</td>`).join('')}
+    <td><select onchange="markChanged(this)" ${q[7]?'':'style="border-color:var(--red)"'}><option value="">Pick a TEKS...</option>${teksList.map(t=>`<option ${t===q[7]?'selected':''}>${t}</option>`).join('')}</select>${q[7]?'':'<span class="flag">Needs TEKS</span>'}</td>
+    <td><button class="trash" onclick="delQ(${i})">Delete</button></td></tr>`).join('');
+}
+function toggleOpen(){const s=sets[curSet];s.open=!s.open;renderSets();renderSet();toast(s.open?'Students can now see this set':'Set closed to students')}
+function addQuestion(){sets[curSet].qs.push(['','','','','','','','']);renderSets();renderSet();const tr=$('qTable').querySelector('tbody tr:last-child');tr.classList.add('newrow');tr.querySelector('textarea').focus();updateBar()}
+function delQ(i){modal(`<h2>Delete this question?</h2><p class="sub">"${esc(sets[curSet].qs[i][0]||'(blank question)')}"</p><p class="sub">Answers students already gave stay in Results.</p><div class="row"><div class="spacer"></div><button class="btn" onclick="closeModal()">Keep it</button><button class="btn danger fill" onclick="closeModal();sets[curSet].qs.splice(${i},1);renderSets();renderSet();toast('Question deleted')">Delete</button></div>`,true)}
+function newSet(){modal(`<h2>New question set</h2><label class="f">Set name (students see this)</label><input class="big" id="nsName" placeholder="Example: Unit 7 Cold War Review"><p class="sub" style="margin-top:10px">The set starts Closed so you can add questions first.</p><div class="row"><div class="spacer"></div><button class="btn" onclick="closeModal()">Cancel</button><button class="btn main" onclick="closeModal();sets.push({name:$('nsName').value||'New set',tab:'',open:false,qs:[]});curSet=sets.length-1;renderSets();renderSet();toast('Set made')">Make the set</button></div>`)}
+function deleteSet(){const s=sets[curSet];modal(`<h2>Delete "${esc(s.name)}"?</h2><p class="sub">This deletes the set and its ${s.qs.length} questions. Student answers already in Results stay. This cannot be undone.</p><label class="f">Type DELETE to confirm</label><input class="big" id="delType" oninput="$('delGo').disabled=this.value.trim().toUpperCase()!=='DELETE'"><div class="row" style="margin-top:14px"><div class="spacer"></div><button class="btn" onclick="closeModal()">Keep the set</button><button class="btn danger fill" id="delGo" disabled onclick="closeModal();sets.splice(curSet,1);curSet=0;renderSets();renderSet();toast('Set deleted')">Delete set</button></div>`,true)}
+function importSet(){
+  modal(`<h2>Import a set from another game</h2>
+  <p class="sub">1. Open the other game's Sheet (like The Exiled Crown) and go to its question tab.<br>2. Select the question rows (columns A through H) and press <kbd>Ctrl</kbd>+<kbd>C</kbd>.<br>3. Click in the box below and press <kbd>Ctrl</kbd>+<kbd>V</kbd>.</p>
+  <label class="f">Set name</label><input class="big" id="impName" placeholder="Example: Great Depression Review">
+  <label class="f">Paste questions here</label><textarea class="big" id="impBox" rows="5" placeholder="Paste here..." oninput="previewImport()"></textarea>
+  <div id="impPrev" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:14px"><button class="btn small" onclick="$('impBox').value=sampleImport;previewImport()">(Mockup: fill sample paste)</button><div class="spacer"></div><button class="btn" onclick="closeModal()">Cancel</button><button class="btn main" id="impGo" disabled onclick="closeModal();toast('Set added (Closed)')">Add this set</button></div>`)
+}
+const sampleImport='Question\tCorrect answer\tWrong answer 1\tWrong answer 2\tWrong answer 3\tWrong answer 4\tResource tag\tTEKS\nWhat was the Dust Bowl?\tSevere dust storms on the Great Plains\tA flood in the South\tA stock market term\tA New Deal program\t\tDust Bowl reading\t113.41(c)(6)(D)\nWhat did the FDIC do?\tInsured bank deposits\tBuilt dams\tPaid farmers\tHired artists\t\tNew Deal chart\t\nWhich president started the New Deal?\t\tHoover\tTruman\tCoolidge\t\t\t113.41(c)(6)(B)';
+function previewImport(){
+  const lines=$('impBox').value.split(/\r?\n/).filter(l=>l.trim());
+  if(!lines.length){$('impPrev').innerHTML='';$('impGo').disabled=true;return}
+  let rows=lines.map(l=>l.split('\t'));
+  let skipped=false;if(/question/i.test(rows[0][0])&&/correct/i.test(rows[0][1]||'')){rows=rows.slice(1);skipped=true}
+  let bad=0,noT=0;
+  const html=rows.map(r=>{const probs=[];if(!r[1])probs.push('missing correct answer');if(!r[2]||!r[3])probs.push('needs 2+ wrong answers');if(!r[7])probs.push('blank TEKS');if(!r[1]||!r[2]||!r[3])bad++;else if(!r[7])noT++;
+    return `<tr><td>${esc(r[0]).slice(0,70)}</td><td>${probs.length?`<span class="flag">${probs.join(', ')}</span>`:'<span class="ok">OK</span>'}</td></tr>`}).join('');
+  $('impPrev').innerHTML=`<p class="sub" style="margin:0 0 6px"><b style="color:var(--text)">${rows.length} questions found.</b> ${skipped?'Header row skipped. ':''}${bad?`<span style="color:var(--red)">${bad} can't be used until fixed (they will be skipped).</span> `:''}${noT?`${noT} will come in with a blank TEKS (you can add it later).`:''}</p><div class="tablewrap"><table><thead><tr><th>Question</th><th>Check</th></tr></thead><tbody>${html}</tbody></table></div>`;
+  $('impGo').disabled=false;
+}
+
+// ---------- reports ----------
+$('reportChips').onclick=e=>{const r=e.target.dataset.r;if(!r)return;document.querySelectorAll('#reportChips .chip').forEach(c=>c.classList.toggle('on',c===e.target));['overview','student','teks','goals'].forEach(k=>$('r-'+k).classList.toggle('hidden',k!==r))};
+function renderOverview(){
+  $('r-overview').innerHTML=`<h2>Class Overview</h2><p class="sub">Guess-flagged answers are left out of % correct and most-missed questions.</p>`+overview.map(o=>{
+   if(!o.roster)return `<div class="period"><h3>Period ${o.p}</h3><div class="empty"><b>No students in Period ${o.p} yet.</b>Add students on the Roster tab, or they appear after their first sign-in.</div></div>`;
+   return `<div class="period"><h3>Period ${o.p}</h3>
+   <div class="kpis"><div class="kpi"><b>${o.played} of ${o.roster}</b><span>Students played</span></div><div class="kpi"><b>${o.pct}%</b><span>Class % correct</span>${pctCell(o.pct).replace(/\d+%<\/span>$/,'</span>')}</div><div class="kpi"><b>${o.answered}</b><span>Questions answered</span></div><div class="kpi"><b>${o.flags.reduce((a,f)=>a+f[1],0)}</b><span>Guess-flagged</span></div></div>
+   <p><b>Not played yet:</b> ${o.notPlayed.length?o.notPlayed.map(esc).join(', '):'<span class="ok">Everyone has played</span>'}</p>
+   <p><b>Guess-flagged answers:</b> ${o.flags.length?o.flags.map(f=>`${esc(f[0])} (${f[1]})`).join(', '):'None'}</p>
+   <p style="margin-bottom:4px"><b>Most-missed questions:</b></p>${o.missed.length?`<ol class="missed">${o.missed.map(m=>`<li>${esc(m[0])} <span style="color:var(--muted)">(missed ${m[1]} of ${m[2]})</span></li>`).join('')}</ol>`:'<p style="color:var(--muted)">None yet</p>'}</div>`}).join('');
+}
+function renderStudentPick(){$('srPick').innerHTML=roster.map((s,i)=>`<option value="${i}">${s.period} - ${esc(s.name)}</option>`).join('')}
+function renderStudent(){
+  const s=roster[$('srPick').value||0];
+  const acc=[s.ra&&'Read aloud',s.et&&'Extended time',s.rc&&'Reduced choices'].filter(Boolean).join(', ')||'None';
+  const teks=[['113.41(c)(8)(A)',5,67,2],['113.41(c)(8)(B)',4,75,1],['113.41(c)(8)(C)',3,100,0],['113.41(c)(8)(D)',2,0,0]];
+  $('printArea').innerHTML=`<div class="sr"><h1>STUDIO '68 STUDENT REPORT</h1>
+   <div class="meta"><span><b>Name:</b> ${esc(s.name)}</span><span><b>Class period:</b> ${s.period}</span><span><b>Dates:</b> 11/1/2026 to 12/1/2026</span><span><b>Report made:</b> 12/1/2026</span></div>
+   <div class="meta"><span><b>Accommodations on Roster:</b> ${acc}</span></div>
+   <h4>TOTALS</h4><table><tr><td>Questions answered</td><td><b>17</b></td><td>% correct (guesses left out)</td><td>${pctCell(71)}</td></tr><tr><td>Highest difficulty</td><td><b>Medium</b></td><td>Days played</td><td><b>3</b></td></tr><tr><td>Guess-flagged answers</td><td><b>3</b></td><td>Accommodations active</td><td>${acc}</td></tr></table>
+   <h4>IEP GOAL TEKS PROGRESS (from the Goals tab)</h4><table><tr><th>TEKS</th><th>First attempt</th><th>Latest attempt</th><th>Change</th></tr><tr><td>113.41(c)(8)(A)</td><td>${pctCell(40)}</td><td>${pctCell(80)}</td><td><b>+40 points</b></td></tr></table>
+   <h4>ALL TEKS PRACTICED</h4><table><tr><th>TEKS</th><th>Answered</th><th>% correct</th><th>Guess-flagged</th></tr>${teks.map(t=>`<tr><td>${t[0]}</td><td>${t[1]}</td><td>${pctCell(t[2])}</td><td>${t[3]}</td></tr>`).join('')}</table>
+   <h4>GUESS FLAG DATES</h4><p style="margin:4px 8px;font-size:13px">11/19/2026 (3)</p>
+   <h4>SONGS</h4><table><tr><td>Songs played</td><td><b>28</b></td><td>Average accuracy</td><td>${pctCell(52)}</td></tr><tr><td>Assists used</td><td colspan="3">Normal speed, 4 lanes, Slow speed</td></tr></table></div>`;
+}
+function renderTeks(){
+  const rows=[['113.41(c)(8)(A)','Cold War: containment and alliances',[['1',90,22],['5',58,14]]],['113.41(c)(8)(B)','Cold War: China, Korea, Cuba',[['1',72,15],['5',81,9]]],['113.41(c)(8)(C)','Cold War: McCarthyism and the Red Scare',[['1',100,6],['5',0,0]]],['113.41(c)(8)(D)','Cold War: space race and arms race',[['1',50,4],['5',66,8]]]];
+  $('r-teks').innerHTML=`<h2>Progress by TEKS</h2><p class="sub">How each class period is doing on every TEKS practiced. Guesses left out.</p><div class="tablewrap"><table><thead><tr><th>TEKS</th><th>Period 1</th><th>Period 5</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${r[0]}</b><div style="font-size:12px;color:var(--muted)">${r[1]}</div></td>${r[2].map(c=>`<td>${c[2]?pctCell(c[1])+`<div style="font-size:12px;color:var(--muted)">${c[2]} answers</div>`:'<span style="color:var(--muted)">not practiced</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function renderGoals(){
+  $('r-goals').innerHTML=`<h2>IEP goal TEKS</h2><p class="sub">Students who have IEP goal TEKS on the Goals tab, and how they are doing on those TEKS in the game. First attempt vs latest attempt, guesses left out.</p>
+  <div class="tablewrap"><table><thead><tr><th>Student</th><th>Goal TEKS</th><th>First</th><th>Latest</th><th>Change</th><th></th></tr></thead><tbody>
+  <tr><td>1 - Avery Example</td><td>113.41(c)(8)(A)</td><td>${pctCell(40)}</td><td>${pctCell(80)}</td><td class="ok">+40</td><td><button class="btn small" onclick="document.querySelector('[data-r=student]').click()">Student Report</button></td></tr>
+  <tr><td>5 - Casey Demo</td><td>113.41(c)(8)(B)</td><td>${pctCell(50)}</td><td>${pctCell(55)}</td><td>+5</td><td><button class="btn small" onclick="document.querySelector('[data-r=student]').click()">Student Report</button></td></tr>
+  <tr><td>5 - Casey Demo</td><td>113.41(c)(9)(A)</td><td colspan="3" style="color:var(--muted)">Not practiced yet in the game</td><td></td></tr>
+  </tbody></table></div>
+  <p class="sub" style="margin-top:12px">Goal TEKS come from the Goals tab in the Sheet. <a href="#" style="color:var(--teal)" onclick="toast('Opens a box to add a goal TEKS for a student');return false">+ Add a goal TEKS</a></p>`;
+}
+
+// ---------- settings ----------
+function newSeason(){
+  modal(`<h2>Start a new season?</h2>
+  <p class="sub"><b style="color:var(--text)">This erases for every student:</b> gold records, unlocked packs and riffs, saved songs, stage names, and all Radio posts.</p>
+  <p class="sub"><b style="color:var(--text)">This keeps:</b> the Roster, question sets, and every answer in Results (reports still work).</p>
+  <p class="sub" style="color:var(--red);font-weight:800">This cannot be undone. Tip: make a copy of the Sheet first (File > Make a copy) if you might want the old saves.</p>
+  <label class="f">Type NEW SEASON to confirm</label><input class="big" oninput="$('nsGo').disabled=this.value.trim().toUpperCase()!=='NEW SEASON'">
+  <div class="row" style="margin-top:14px"><div class="spacer"></div><button class="btn" onclick="closeModal()">Cancel</button><button class="btn danger fill" id="nsGo" disabled onclick="closeModal();toast('New season started')">Erase saves and start new season</button></div>`,true)
+}
+
+// ---------- guide ----------
+const guide=[
+ ['a','First-time setup',`<p class="sub">Do this once, on your own copy of the Sheet. About 10 minutes.</p><ol class="steps">
+  <li>Open the Studio '68 Sheet you were given and click <b>File > Make a copy</b>. Name it something like "Studio 68 - Your Name." Work only in your copy from now on.</li>
+  <li>In your copy, click <b>Extensions > Apps Script</b>. A new tab opens.</li>
+  <li>On the left, click <b>Code.gs</b>. Press <kbd>Ctrl</kbd>+<kbd>A</kbd>, then <kbd>Delete</kbd> to clear it. Paste in the full Code.gs you were given. Press <kbd>Ctrl</kbd>+<kbd>S</kbd> to save.</li>
+  <li>Click the <b>+</b> next to Files, pick <b>HTML</b>, and name it <b>Index</b>. Clear it and paste in the fallback Index file. Save.</li>
+  <li>Click <b>Deploy > New deployment</b>. Click the gear and pick <b>Web app</b>.</li>
+  <li>Set <b>Execute as: Me</b> and <b>Who has access: Anyone within brazosportisd.net</b>. Click <b>Deploy</b>.</li>
+  <li>Click <b>Authorize access</b>, pick your school account, then <b>Advanced > Go to project</b> and <b>Allow</b>.</li>
+  <li>Copy the <b>Web app URL</b>. That is your student link. Add <b>?teacher=1</b> to the end to open this dashboard.</li>
+  <li>Back in the Sheet, reload the page. Click <b>Studio 68 > Set up tabs</b> once.</li></ol>
+  <div class="tip">The "Google hasn't verified this app" screen is normal for your own script. It is your code running in your account.</div>`],
+ ['b','Sharing the game with a class','<p class="sub">Full steps for Google Classroom, a Google Site, or a plain link, plus how to use the ?test=1 link to preview.</p>'],
+ ['c','Question sets','<p class="sub">Adding, changing, importing, and opening sets.</p>'],
+ ['d','Accommodations, backup codes, guess flags','<p class="sub">What each one means and exactly what students see.</p>'],
+ ['e','Reports and ARD printing','<p class="sub">Reading each report and printing a Student Report for an ARD.</p>'],
+ ['f','Radio, New season, updating Code.gs','<p class="sub">Including Manage deployments > Edit > New version.</p>'],
+ ['g','Troubleshooting','<p class="sub">Blank page, "not on roster," and a web filter blocking GitHub or jsDelivr.</p>']
+];
+function renderGuide(k){
+  $('toc').innerHTML='<h3>User Guide</h3>'+guide.map(g=>`<button class="${g[0]===k?'on':''}" onclick="renderGuide('${g[0]}')">${g[1]}</button>`).join('');
+  const g=guide.find(x=>x[0]===k);$('guideBody').innerHTML=`<h2>${g[1]}</h2>${g[2]}${k!=='a'?'<div class="empty" style="margin-top:12px"><b>Mockup</b>Full step-by-step text comes in the real build.</div>':''}`;
+}
+
+// ---------- start ----------
+renderChips();renderRoster();renderSets();renderSet();renderOverview();renderStudentPick();renderStudent();renderTeks();renderGoals();renderGuide('a');
+$('modalBack').onclick=e=>{if(e.target.id==='modalBack')closeModal()};
+</script>
+</body>
+</html>

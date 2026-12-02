@@ -72,13 +72,17 @@ Supersedes the "Still to decide" list in `decisions-so-far.md`. Music, song layo
 | Sets | Set number, Set name, Question tab, Open? | Replaces Missions |
 | Question tabs | Question, Correct answer, Wrong answer 1-3, Wrong answer 4, Resource tag, TEKS | Copy straight from The Exiled Crown |
 | Results | Time, Student email, Class period, Set, Question tab, Difficulty, Question, TEKS, Right/Wrong, Accommodations active, Guess flag, Event tag | Written by the game |
-| Song Plays | Time, Student email, Class period, Song name, Song owner, Part, Chart level, Assists, Accuracy, Stars, Score | Not used in reports |
+| Song Plays | Time, Student email, Class period, Song name, Song owner, Part, Chart level, Assists, Accuracy, Stars, Score | Used only on the Student Report |
 | Saves, Radio, Settings | see section 7 | |
 | Goals, TEKS List | same as The Exiled Crown | |
 | Summary | Student email, Student name, Class period, Questions answered, % correct, Highest difficulty answered, Class most-missed questions | Rebuilt from the menu |
 | Progress Report | same columns as The Exiled Crown | Rebuilt from the menu |
+| Class Overview | One block per class period: Roster count, played, not played (with names), class % correct (guesses left out), questions answered, guess-flagged answers (names and counts), top 5 most-missed questions (guesses left out) | Rebuilt by Update reports (Code.gs Build 2) |
+| Student Report | B1 dropdown of every Roster student ("period - name"). Menu "Make student report" rebuilds one printable portrait page: Roster accommodations, totals, IEP goal TEKS progress (first vs latest attempt, change), all TEKS practiced, guess flag dates, songs (count, average accuracy, assists) | One reusable tab; print with File > Print, Portrait, Fit to width |
 
-Teacher menu "Studio 68": Set up tabs, Update reports, Make backup codes, Turn Radio on, Turn Radio off, New season, Check game version.
+Settings rows "Report start date" and "Report end date" (blank = all dates) filter Class Overview and Student Report only. Summary and Progress Report always use all dates.
+
+Teacher menu "Studio 68": Set up tabs, Update reports, Make student report, Make backup codes, Turn Radio on, Turn Radio off, New season, Check game version.
 
 ## 9. Hosting and performance
 - Code.gs `doGet` loads `games/studio-68/game/index.html` from GitHub: `live` branch for students, `main` with `?test=1`. Fallback: the Index.html saved in Apps Script.
@@ -88,3 +92,39 @@ Teacher menu "Studio 68": Set up tabs, Update reports, Make backup codes, Turn R
 
 ## 10. Privacy (public repo)
 No student names, emails, Sheet links or IDs, or backup codes in the repo. Student data lives only in the teacher's Sheet.
+
+## 11. Teacher dashboard (Dec 1, 2026)
+Built on `main` (Code.gs Build 3 + `dashboard/`), not pasted or deployed yet. Mockup approved.
+- Opens with the web app link plus `?teacher=1` (`&test=1` loads `main`). Menu: Studio 68 > Open teacher dashboard. Fallback: `Dashboard` HTML file in Apps Script (copy of the full page, made by `dashboard/build.sh`).
+- Tabs: Roster, Question Sets, Reports, Settings, Links, User Guide. "Start here" card on first visit.
+- Roster and question tables: spreadsheet-style. Changed boxes turn yellow until "Save changes." Leaving with unsaved edits warns.
+- TEKS box: choices from a TEKS List tab (column A, if present) plus codes used in question tabs. Blank TEKS flagged red.
+- Reports: Class Overview, Student Report (prints one portrait page), Progress by TEKS, IEP goal TEKS. Color bars green 80%+, yellow 60-79%, red under 60%. Black and white when printed.
+- Backup codes: Roster column plus printable cut-out cards per class period.
+- Import a set: paste box with preview; bad rows skipped; new sets start Closed.
+- Typed confirms: DELETE for a set, NEW SEASON for New season (archives Saves and Radio first).
+- Extras: hide/show Radio songs; "+ Add a goal TEKS."
+- Security: every dash...() function starts with requireOwner_(). Teacher menu functions require the owner or a Sheet editor (closes a Build 2 hole where students could call them).
+
+## 12. One Sheet, many teachers (decided Dec 1, 2026; built on `main` as Code.gs Build 4 + game Build 1.7 + Dashboard 2, NOT pasted yet)
+Replaces "each teacher makes their own copy."
+- Mr. Scott's Sheet is the only Sheet. One student link for everyone. Only Mr. Scott makes and publishes question sets.
+- New **Teachers** tab (managed in the dashboard, owner only): Name students see (e.g. "Ms. Lopez") | School email.
+- Roster gets a **Teacher** column. First sign-in: "Who is your history teacher?" (buttons from the Teachers tab), then "What period?" (1-8). Students already on the Roster with no teacher are asked once at next sign-in. Students pick the class's MAIN teacher (not the co-teacher).
+- Radio groups: same teacher AND same period.
+- Dashboard roles:
+  - Owner (Mr. Scott): everything. Reports get a Teacher filter ("All teachers" or one). Roster shows a Teacher column (owner can reassign). Question Sets, Settings, Teachers list, New season: owner only.
+  - Teacher (email on the Teachers tab): same `?teacher=1` link, sees only Roster, Reports, Links, User Guide, filtered to their own students. Can add, edit, remove their own students (new students get their Teacher), set accommodations, make and print backup code cards, add IEP goal TEKS for their own students, print Student Reports. Links tab: student link and dashboard link only.
+  - Anyone else (students): "This page is for the teacher only."
+- Server rule: every dash function checks role; teacher calls are filtered and refused for students outside their list.
+- User Guide must be rewritten for this (setup is Mr. Scott only; teachers just get the dashboard link).
+
+### Built details (Dec 1, 2026)
+- Teacher is Roster column I (existing columns unchanged). "Set up tabs" adds the heading and the Teachers tab.
+- Roster stores the teacher's name as students see it. Renaming a teacher on the Teachers tab renames it on every Roster row.
+- "My teacher isn't listed": the student keeps playing with a blank Teacher and is asked again at each sign-in until they pick one. Backup-code sign-ins are not asked.
+- An empty Teachers tab keeps the old period-only sign-in.
+- Other teachers get no access to the Sheet itself (only the owner is an editor). The Studio 68 menu is owner only.
+- Reports group classes by teacher + period ("Ms. Lopez, Period 2"); the Sheet's Class Overview tab does too.
+- Teachers see report dates but only the owner changes them.
+- Build 4.1: Settings > Game link. Google's own getUrl() returned an old deployment link in a broken order (/a/DOMAIN/macros/), so the menu link failed with "Sorry, unable to open the file." The owner pastes the real link once; it is never overwritten.

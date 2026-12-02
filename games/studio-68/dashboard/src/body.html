@@ -1,0 +1,222 @@
+<style>
+#boot{max-width:620px;margin:60px auto;background:var(--panel);border-radius:18px;padding:22px 26px}
+#boot h2{margin:0 0 10px;color:var(--teal)}
+#boot li{margin:6px 0;color:var(--muted)}
+#boot li.done{color:var(--green)}#boot li.done::after{content:"  done"}
+#boot li.bad{color:var(--red);font-weight:800}
+#boot .err{background:rgba(255,90,110,.15);border:2px solid var(--red);border-radius:12px;padding:12px 14px;margin-top:12px;line-height:1.5}
+.busy{opacity:.55;pointer-events:none}
+.note{font-size:13px;color:var(--muted)}
+.qtag{font-size:12px;color:var(--muted)}
+input.teks{min-width:150px}
+body.role-teacher .ownerOnly{display:none!important}
+#tab-teachers .tip{background:rgba(255,210,63,.12);border-left:4px solid var(--mustard);padding:10px 14px;border-radius:8px;line-height:1.5;font-size:14px}
+select option,select optgroup,td select option{color:#222!important;background:#fff!important}
+@media print{
+  body.print-cards #printArea{display:none}
+  body.print-cards #cards,body.print-cards #cards *{visibility:visible}
+  body.print-cards #cards{position:absolute;left:0;top:0;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  body.print-cards .card{break-inside:avoid}
+}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div class="vinyl"></div>
+    <div><h1>Studio '68 Teacher Dashboard</h1><div class="note" id="verLine"></div></div>
+    <div class="who"><span id="whoLabel">Signed in as the Sheet owner</span><br><b id="ownerLine"></b></div>
+  </header>
+
+  <div id="boot">
+    <h2>Opening your dashboard...</h2>
+    <ol id="bootSteps"><li id="b1">Page loaded</li><li id="b2">Reading your Sheet</li><li id="b3">Drawing the dashboard</li></ol>
+    <div id="bootErr" class="err hidden"></div>
+  </div>
+
+  <div id="app" class="hidden">
+  <nav class="tabs" id="tabs">
+    <button data-tab="roster" class="on">Roster</button>
+    <button data-tab="sets">Question Sets</button>
+    <button data-tab="reports">Reports</button>
+    <button data-tab="settings">Settings</button>
+    <button data-tab="teachers">Teachers</button>
+    <button data-tab="links">Links</button>
+    <button data-tab="guide">User Guide</button>
+  </nav>
+
+  <div class="panel start hidden" id="startCard">
+    <h2>Start here</h2>
+    <p class="sub" style="margin-bottom:4px">New to Studio '68? Do these in order. Each one takes a minute or two.</p>
+    <ol id="startList"></ol>
+    <div class="row"><button class="btn teal" onclick="showTab('guide')">Open the User Guide</button><button class="btn" onclick="hideStart()">Got it, hide this</button></div>
+  </div>
+
+  <!-- ROSTER -->
+  <section id="tab-roster">
+    <div class="panel">
+      <div class="row">
+        <div><h2>Roster</h2><p class="sub">Click any box to change it. Changed boxes turn yellow until you click <b>Save changes</b>.</p></div>
+        <div class="spacer"></div>
+        <button class="btn main" onclick="addStudent()">+ Add a student</button>
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <span class="ownerOnly" style="font-size:13px;color:var(--muted);font-weight:800">Teacher:</span>
+        <select class="big ownerOnly" id="rosterTeacher" style="width:auto;min-width:160px;padding:6px 10px"></select>
+        <span style="font-size:13px;color:var(--muted);font-weight:800">Class period:</span>
+        <div class="chips" id="periodChips"></div>
+        <div class="spacer"></div>
+        <button class="btn small" onclick="makeCodes()">Make backup codes</button>
+        <button class="btn small" onclick="showCards()">Print code cards</button>
+      </div>
+      <div class="tablewrap" id="rosterWrap"><table id="rosterTable">
+        <thead><tr><th>Student name</th><th>School email</th><th class="ownerOnly" style="min-width:150px" title="The class's main teacher. Students pick this when they first sign in.">Teacher</th><th>Period</th><th title="Questions and choices are read out loud">Read aloud</th><th title="More time before guess checks; highway starts on Slow">Extended time</th><th title="Fewer answer choices">Reduced choices</th><th>Backup code</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div id="rosterEmpty" class="empty hidden" style="margin-top:12px"></div>
+    </div>
+    <div class="panel hidden" id="cardsPanel">
+      <div class="row"><div><h2>Backup code cards</h2><p class="sub">Print, cut on the dashed lines, and hand out. A student types the code if Google sign-in fails.</p></div><div class="spacer"></div><button class="btn teal" onclick="printMode('cards')">Print cards</button><button class="btn" onclick="$('cardsPanel').classList.add('hidden')">Close</button></div>
+      <div class="cards" id="cards"></div>
+    </div>
+  </section>
+
+  <!-- SETS -->
+  <section id="tab-sets" class="hidden">
+    <div class="setsGrid">
+      <div class="panel">
+        <h2>Question sets</h2>
+        <p class="sub">Students only see <b>Open</b> sets.</p>
+        <div id="setList"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn main" onclick="newSet()">+ New set</button>
+          <button class="btn" onclick="importSet()">Import a set</button>
+        </div>
+      </div>
+      <div class="panel" id="setPanel">
+        <div class="row">
+          <div><h2 id="setTitle"></h2><p class="sub" id="setSub"></p></div>
+          <div class="spacer"></div>
+          <span class="switch" id="openSwitch" onclick="toggleOpen()"><span class="track"></span><span id="openWord"></span></span>
+        </div>
+        <div class="row" style="margin-bottom:10px">
+          <button class="btn small teal" onclick="addQuestion()">+ Add a question</button>
+          <span id="tekWarn"></span>
+        </div>
+        <div class="tablewrap"><table id="qTable">
+          <thead><tr><th style="min-width:240px">Question</th><th style="min-width:150px">Correct answer</th><th style="min-width:130px">Wrong 1</th><th style="min-width:130px">Wrong 2</th><th style="min-width:130px">Wrong 3</th><th style="min-width:130px">Wrong 4 (Hard)</th><th style="min-width:100px">Resource tag</th><th style="min-width:170px">TEKS</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <datalist id="teksChoices"></datalist>
+        <div class="row" style="margin-top:28px;padding-top:16px;border-top:1px solid rgba(255,90,110,.3)">
+          <span class="note" style="font-size:13px">Removes this set's tab from the Sheet. Answers already in Results stay.</span>
+          <div class="spacer"></div>
+          <button class="btn small danger" onclick="deleteSet()">Delete this set...</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REPORTS -->
+  <section id="tab-reports" class="hidden">
+    <div class="panel">
+      <div class="row">
+        <div class="chips" id="reportChips">
+          <button class="chip on" data-r="overview">Class Overview</button>
+          <button class="chip" data-r="student">Student Report</button>
+          <button class="chip" data-r="teks">Progress by TEKS</button>
+          <button class="chip" data-r="goals">IEP goal TEKS</button>
+        </div>
+        <div class="spacer"></div>
+        <span class="ownerOnly" style="font-size:13px;color:var(--muted);font-weight:800">Teacher:</span>
+        <select class="big ownerOnly" id="repTeacher" style="width:auto;min-width:160px;padding:6px 10px" onchange="REP=null;loadReports(false)"></select>
+        <span style="font-size:13px;color:var(--muted)">Dates: <b style="color:var(--text)" id="dateLabel"></b> <span class="ownerOnly">(change in Settings)</span></span>
+        <button class="btn small teal" onclick="loadReports(true)">Refresh</button>
+      </div>
+    </div>
+    <div id="r-overview" class="panel"></div>
+    <div id="r-student" class="panel hidden">
+      <div class="row" style="margin-bottom:14px">
+        <div style="min-width:280px;flex:1;max-width:420px"><label class="f" style="margin-top:0">Pick a student</label><select class="big" id="srPick" onchange="loadStudent()"></select></div>
+        <div class="spacer"></div>
+        <button class="btn main" onclick="printMode('report')">Print (one portrait page)</button>
+      </div>
+      <div id="printArea"></div>
+    </div>
+    <div id="r-teks" class="panel hidden"></div>
+    <div id="r-goals" class="panel hidden"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="hidden">
+    <div class="panel hidden" id="gameLinkPanel">
+      <h2>Game link</h2>
+      <p class="sub">The web app link every class uses. The Links tab and the Studio 68 menu build every link from this. Copy it from Apps Script: <b>Deploy &gt; Manage deployments</b>, then <b>Copy</b> under Web app URL. It ends in <b>/exec</b>.</p>
+      <div class="row">
+        <div style="flex:1;min-width:240px"><input class="big" id="gameLink" placeholder="https://script.google.com/a/macros/brazosportisd.net/s/.../exec"></div>
+        <div style="align-self:flex-end"><button class="btn teal" onclick="saveGameLink()">Save link</button></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Radio</h2>
+      <p class="sub">When the Radio is on, students can share songs with their class (same teacher and period) and play each other's songs. When it is off, the Radio button is hidden in the game.</p>
+      <span class="switch" id="radioSwitch" onclick="toggleRadio()"><span class="track"></span><span id="radioWord"></span></span>
+      <div style="margin-top:14px"><button class="btn small" onclick="openRadioList()">See and hide shared songs</button></div>
+    </div>
+    <div class="panel">
+      <h2>Report dates</h2>
+      <p class="sub">Class Overview and Student Report only count answers between these dates. Leave both blank to use all dates. Handy for a grading period or an ARD date range. (The Summary and Progress Report tabs in the Sheet always use all dates.)</p>
+      <div class="row">
+        <div><label class="f">Start date</label><input type="date" class="big" id="dStart"></div>
+        <div><label class="f">End date</label><input type="date" class="big" id="dEnd"></div>
+        <div style="align-self:flex-end"><button class="btn teal" onclick="saveDates()">Save dates</button> <button class="btn" onclick="$('dStart').value='';$('dEnd').value='';saveDates()">Use all dates</button></div>
+      </div>
+    </div>
+    <div class="panel" style="border:2px solid rgba(255,90,110,.5)">
+      <h2 style="color:var(--red)">New season</h2>
+      <p class="sub">Every student starts over: 0 gold records, only the Folk pack, no saved songs or stage names, and an empty Radio. Before emptying, the Saves and Radio tabs are copied into archive tabs in your Sheet. <b>The Roster, question sets, and every answer in Results are kept, so reports still work.</b></p>
+      <button class="btn danger" onclick="newSeason()">Start a new season...</button>
+    </div>
+  </section>
+
+  <!-- TEACHERS (owner only) -->
+  <section id="tab-teachers" class="hidden">
+    <div class="panel">
+      <div class="row">
+        <div><h2>Teachers</h2><p class="sub">Students pick a name from this list the first time they sign in ("Who is your history teacher?"). Each teacher on the list can open this dashboard with the dashboard link and sees only their own students. Changed boxes turn yellow until you click <b>Save changes</b>.</p></div>
+        <div class="spacer"></div>
+        <button class="btn main" onclick="addTeacher()">+ Add a teacher</button>
+      </div>
+      <div class="tablewrap" id="teachersWrap"><table id="teachersTable">
+        <thead><tr><th>Name students see</th><th>School email (signs in to the dashboard)</th><th>Students</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div id="teachersEmpty" class="empty hidden" style="margin-top:12px"><b>No teachers on the list yet.</b>Until you add one, students only pick a class period, like before. Add the main history teacher of every class that plays.</div>
+      <div class="tip" style="margin-top:14px">Renaming a teacher here also changes the Teacher box for all of their students. Removing a teacher locks them out of the dashboard; their students keep the old name until you change it on the Roster.</div>
+    </div>
+  </section>
+
+  <!-- LINKS -->
+  <section id="tab-links" class="hidden">
+    <div id="linksBody"></div>
+  </section>
+
+  <!-- GUIDE -->
+  <section id="tab-guide" class="hidden">
+    <div class="guideGrid">
+      <div class="panel toc" id="toc"></div>
+      <div class="panel guide" id="guideBody"></div>
+    </div>
+  </section>
+
+  <section id="tab-radioList" class="hidden">
+    <div class="panel">
+      <div class="row"><h2>Shared songs on the Radio</h2><div class="spacer"></div><button class="btn" onclick="showTab('settings')">Back to Settings</button></div>
+      <p class="sub">Turn a song off to take it off the Radio. Students never see who hid it.</p>
+      <div id="radioListBody"></div>
+    </div>
+  </section>
+  </div>
+</div>
+
+<div id="saveBar"><div class="wrapin"><b id="saveCount"></b><span style="font-size:14px">Your changes are not in the Sheet yet.</span><div class="spacer"></div><button class="btn" onclick="undoAll()">Undo changes</button><button class="btn main" id="saveBtn" onclick="saveAll()">Save changes</button></div></div>
+<div id="modalBack"><div id="modal"></div></div>
+<div id="toast"></div>

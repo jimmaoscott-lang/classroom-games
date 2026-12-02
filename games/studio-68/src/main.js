@@ -1,6 +1,6 @@
 
 // ===== Studio '68 game page =====
-var INDEX_VERSION = 'Build 1.6';
+var INDEX_VERSION = 'Build 1.7';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
@@ -39,7 +39,8 @@ function playerEmail(){return APP.codeEmail||APP.email||'';}
 const PREVIEW={
  store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem('st68_'+k)||'null');localStorage.setItem('st68_'+k,JSON.stringify(v));}catch(e){return null;}},
  getStartupData(){const audio=QS.get('audio');return {email:'preview',preview:true,
-  student:{onRoster:true,name:'Preview Student',period:'1',readAloud:QS.get('ra')==='1',extended:QS.get('et')==='1',reduced:QS.get('rc')==='1'},
+  teachers:QS.get('teachers')?QS.get('teachers').split(','):[],
+  student:{onRoster:QS.get('newstudent')!=='1',name:'Preview Student',period:QS.get('newstudent')==='1'?'':'1',teacher:QS.get('teacher')||'',readAloud:QS.get('ra')==='1',extended:QS.get('et')==='1',reduced:QS.get('rc')==='1'},
   sets:[{number:1,name:'Sample: Vietnam Era',questionTab:'Sample Vietnam Era'}],save:this.store('save'),radioOpen:QS.get('radio')!=='0',
   audioBases:audio?[audio]:null,version:'preview'};},
  getQuestions(tab){return {tab,error:'',questions:SAMPLE_QUESTIONS.map(r=>({q:r[0],a:r[1],w:[r[2],r[3],r[4]],w4:r[5],tag:r[6],teks:r[7]}))};},
@@ -51,7 +52,8 @@ const PREVIEW={
    {id:'d2',stage:'Lady Velvet',name:'Velvet Moon Soul',sel:{drums:'m_dr1',bass:'m_bs1',rhythm:'m_rh1',lead:'m_ld2'}}];
   return {open:true,songs:mine.concat(demo)};},
  shareSong(song){const mine=(this.store('radio')||[]).filter(s=>s.name!==song.name);mine.unshift({id:'m'+Date.now(),stage:song.stage,name:song.name,sel:song.sel,mine:true});this.store('radio',mine);return {ok:true};},
- registerStudent(){return {ok:true,student:this.getStartupData().student};},
+ registerStudent(p,t){const s=this.getStartupData().student;s.onRoster=true;s.period=String(p);s.teacher=t||'';window.__reg={p,t};return {ok:true,student:s};},
+ setMyTeacher(t){const s=this.getStartupData().student;s.teacher=t;window.__reg={t};return {ok:true,student:s};},
  redeemBackupCode(){return {ok:false,error:'Backup codes only work in the real game.'};}
 };
 function call(fn,...args){
@@ -248,24 +250,53 @@ function onStartupInner(data){
  const msg=document.getElementById('loadMsg');const step=t=>{msg.textContent='Step 3 of 3: '+t;};
  step('reading your info');
  APP.startup=data;APP.email=data.email||'';APP.student=data.student||{};APP.sets=data.sets||[];APP.radioOpen=!!data.radioOpen;
+ APP.teachers=Array.isArray(data.teachers)?data.teachers:[];
  if(data.audioBases&&data.audioBases.length)APP.audioBases=data.audioBases;
  step('reading your save');
  loadSave(data.save);
  step('choosing a screen (email '+(APP.email?'yes':'no')+', period '+(String(APP.student.period||'').trim()||'none')+')');
  if(hasServer()&&!APP.email){showSignin(false);return;}
- if(hasServer()&&!String(APP.student.period||'').trim()){showSignin(true);return;}
+ const needPeriod=!String(APP.student.period||'').trim();
+ const needTeacher=APP.teachers.length>0&&!String(APP.student.teacher||'').trim();
+ if((hasServer()||APP.startup.preview)&&needPeriod){if(needTeacher)showTeacherPick(true);else showSignin(true);return;}
+ // Already on the Roster with no teacher: asked once each sign-in until they pick one.
+ if((hasServer()||APP.startup.preview)&&needTeacher){showTeacherPick(false);return;}
  showSetPick();
 }
 function showSignin(needPeriod){
+ $('#teacherCard').style.display='none';
  $('#periodCard').style.display=needPeriod?'block':'none';
  $('#codeCard').style.display=needPeriod?'none':'block';
+ $('#pickedTeacher').innerHTML='';
+ if(needPeriod&&APP.teachers.length){
+  $('#pickedTeacher').textContent=APP.pickedTeacher?'Teacher: '+APP.pickedTeacher+'  ':'Teacher: not listed  ';
+  const back=document.createElement('button');back.className='linkBtn';back.textContent='change';back.onclick=()=>showTeacherPick(true);$('#pickedTeacher').appendChild(back);
+ }
  const grid=$('#periodGrid');grid.innerHTML='';
  for(let p=1;p<=8;p++){const b=document.createElement('button');b.textContent=p;b.onclick=()=>choosePeriod(p);grid.appendChild(b);}
  show('signin');
 }
+/** "Who is your history teacher?" newStudent: then ask the period. Otherwise save the teacher and go on. */
+function showTeacherPick(newStudent){
+ $('#teacherCard').style.display='block';$('#periodCard').style.display='none';$('#codeCard').style.display='none';
+ $('#teacherMsg').textContent='';
+ const grid=$('#teacherGrid');grid.innerHTML='';
+ APP.teachers.forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>chooseTeacher(t,newStudent);grid.appendChild(b);});
+ $('#noTeacherBtn').disabled=false;
+ $('#noTeacherBtn').onclick=()=>{if(newStudent){APP.pickedTeacher='';showSignin(true);}else showSetPick();};
+ show('signin');
+}
+function chooseTeacher(t,newStudent){
+ if(newStudent){APP.pickedTeacher=t;showSignin(true);return;}
+ const btns=$$('#teacherGrid button');btns.forEach(b=>b.disabled=true);$('#noTeacherBtn').disabled=true;$('#teacherMsg').textContent='Saving...';
+ call('setMyTeacher',t).then(res=>{
+  if(!res||!res.ok){$('#teacherMsg').textContent=(res&&res.error)||'Could not save your teacher. Try again.';btns.forEach(b=>b.disabled=false);$('#noTeacherBtn').disabled=false;return;}
+  APP.student=res.student;showSetPick();
+ }).catch(err=>{$('#teacherMsg').textContent='Could not save your teacher ('+err+'). Try again.';btns.forEach(b=>b.disabled=false);$('#noTeacherBtn').disabled=false;});
+}
 function choosePeriod(p){
  const btns=$$('#periodGrid button');btns.forEach(b=>b.disabled=true);$('#periodMsg').textContent='Saving period '+p+'...';
- call('registerStudent',p).then(res=>{
+ call('registerStudent',p,APP.pickedTeacher||'').then(res=>{
   if(!res||!res.ok){$('#periodMsg').textContent=(res&&res.error)||'Could not save your period. Try again.';btns.forEach(b=>b.disabled=false);return;}
   APP.student=res.student;showSetPick();
  }).catch(err=>{$('#periodMsg').textContent='Could not save your period ('+err+'). Try again.';btns.forEach(b=>b.disabled=false);});
