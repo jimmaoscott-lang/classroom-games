@@ -3,6 +3,7 @@
  * Code.gs  |  Build 4 (one Sheet, many teachers: Teachers tab, Teacher column on the Roster,
  *                      teacher sign-in picker, Radio by teacher + period, dashboard roles)
  *            Build 4.1: Settings > Game link (the menu and Links tab showed an old link).
+ *            Build 4.2: Studio 68 > Add demo data / Remove demo data (fake students for showing reports).
  *            Build 3 added the teacher dashboard (web app link + ?teacher=1).
  *
  * Built from The Exiled Crown's reporting system (shared/reporting/exiled-crown-Code.gs.reference).
@@ -14,7 +15,7 @@
  * - Teacher menu "Studio 68": Set up tabs, Update reports, Make student report, backup codes, Radio on/off, New season
  */
 
-var GAME_VERSION = 'Build 4.1';
+var GAME_VERSION = 'Build 4.2';
 
 // The game page loads straight from GitHub, so new builds need no pasting.
 //   Student link:       .../exec          -> the "live" branch
@@ -112,6 +113,9 @@ function onOpen() {
     .addSeparator()
     .addItem('Check game version', 'checkGameVersion')
     .addItem('New season (archive saves and Radio)', 'newSeason')
+    .addSeparator()
+    .addItem('Add demo data (fake students)', 'addDemoData')
+    .addItem('Remove demo data', 'removeDemoData')
     .addToUi();
 }
 
@@ -316,6 +320,133 @@ function setMyTeacher(teacher) {
     lock.releaseLock();
   }
   return { ok: true, student: readStudent_(email) };
+}
+
+/* =========================================================
+   DEMO DATA (Build 4.2, owner only)
+   Fake students for showing reports to admin. Every demo email ends in @studio68.demo,
+   so Remove demo data deletes only them. Answers come from a real open question set
+   (one with "World War" / "WW2" / "WWII" in its name if there is one).
+   ========================================================= */
+var DEMO_DOMAIN = '@studio68.demo';
+var DEMO_TEACHER = 'Demo Teacher';
+var DEMO_STUDENTS = [
+  // name, period, read aloud, extended time, reduced choices, skill (0-1), plays?
+  ['Avery Demo', '2', 0, 0, 0, 0.88, 1], ['Blake Demo', '2', 1, 1, 0, 0.55, 1], ['Carmen Demo', '2', 0, 0, 0, 0.74, 1],
+  ['Dante Demo', '2', 0, 1, 1, 0.48, 1], ['Elena Demo', '2', 0, 0, 0, 0.92, 1], ['Felix Demo', '2', 0, 0, 0, 0.62, 0],
+  ['Grace Demo', '4', 1, 0, 1, 0.58, 1], ['Hector Demo', '4', 0, 0, 0, 0.81, 1], ['Isla Demo', '4', 0, 1, 0, 0.66, 1],
+  ['Jamal Demo', '4', 0, 0, 0, 0.45, 1], ['Kara Demo', '4', 0, 0, 0, 0.77, 1], ['Luis Demo', '4', 1, 1, 1, 0.52, 0]
+];
+
+function isDemoEmail_(em) { return /@studio68\.demo$/i.test(String(em || '').trim()); }
+
+function addDemoData() {
+  requireOwner_();
+  var ui = SpreadsheetApp.getUi();
+  var r = addDemoData_();
+  ui.alert('Demo data', r.ok
+    ? 'Added ' + r.students + ' demo students (' + DEMO_TEACHER + ', periods 2 and 4) with ' + r.answers + ' answers from "' + r.set + '" over the last two weeks.\n\n' +
+      'Open the dashboard Reports tab and pick "' + DEMO_TEACHER + '" in the Teacher menu.\n' +
+      'If Settings > Report dates are set, demo answers outside those dates will not show.\n\n' +
+      'When you are done: Studio 68 > Remove demo data.'
+    : r.error, ui.ButtonSet.OK);
+}
+
+function removeDemoData() {
+  requireOwner_();
+  var n = removeDemoData_();
+  SpreadsheetApp.getUi().alert('Demo data', n ? 'Removed the demo students and ' + n + ' demo rows. Real students were not touched.' : 'There was no demo data to remove.', SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+function addDemoData_() {
+  var sets = readSets_();
+  if (!sets.length) return { ok: false, error: 'Open at least one question set first. Demo answers use its real questions.' };
+  var set = sets.filter(function (x) { return /world war|ww\s?2|wwii/i.test(x.name + ' ' + x.questionTab); })[0] || sets[0];
+  var qset = getQuestions(set.questionTab);
+  if (!qset.questions.length) return { ok: false, error: qset.error || 'That set has no questions.' };
+  removeDemoData_();
+  var Q = qset.questions;
+  var seed = 6811;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  var roster = getOrMakeSheet_('Roster', ROSTER_HEADERS);
+  ensureRosterTeacherCol_(roster);
+  var now = new Date();
+  var day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // school days in the last two weeks (oldest first)
+  var days = [];
+  for (var k = 13; k >= 0 && days.length < 8; k--) {
+    var d = new Date(day0.getTime() - k * 86400000);
+    if (d.getDay() !== 0 && d.getDay() !== 6) days.push(d);
+  }
+  var results = [], plays = [], goals = [], rosterRows = [];
+  var levels = ['Easy', 'Medium', 'Hard'];
+  var songs = ['Liberty Boogie', 'Home Front Shuffle', 'Rosie\'s Rivet Rock', 'D-Day Drums', 'Victory Garden Blues'];
+  DEMO_STUDENTS.forEach(function (st, i) {
+    var email = 'demo' + ('0' + (i + 1)).slice(-2) + DEMO_DOMAIN;
+    var accom = [st[2] ? 'Read aloud' : '', st[3] ? 'Extended time' : '', st[4] ? 'Reduced choices' : ''].filter(String).join(', ');
+    rosterRows.push([email, st[0], st[1], st[2] ? 'Yes' : '', st[3] ? 'Yes' : '', st[4] ? 'Yes' : '', 'Demo student (fake)', randomCode_(), DEMO_TEACHER]);
+    if (!st[6]) return;
+    var sessions = 2 + Math.floor(rnd() * 3);
+    var picked = [];
+    for (var s = 0; s < sessions; s++) {
+      var j = Math.min(days.length - 1, Math.floor(s * (days.length - 1) / Math.max(1, sessions - 1)) + (s === 0 ? i % 2 : 0));
+      if (picked.indexOf(days[j]) < 0) picked.push(days[j]);
+    }
+    picked.forEach(function (d, sIdx) {
+      var skill = Math.min(0.97, st[5] + sIdx * 0.06);   // a little better each time
+      var level = levels[Math.min(2, Math.floor(st[5] * 3))];
+      var count = 10 + Math.floor(rnd() * 9);
+      var t = new Date(d.getTime() + (9 + (Number(st[1]) - 2) + rnd()) * 3600000);
+      var guessRun = (i === 3 || i === 9) && sIdx === 0;   // two students guess on their first day
+      for (var n = 0; n < count; n++) {
+        var q = Q[Math.floor(rnd() * Q.length)];
+        var right = rnd() < skill;
+        var guess = false;
+        if (guessRun && n >= 2 && n < 5) { right = false; guess = true; }
+        t = new Date(t.getTime() + (20 + rnd() * 40) * 1000);
+        results.push([t, email, st[1], set.name, set.questionTab, level, q.q, q.teks, right ? 'Right' : 'Wrong', accom, guess ? 'Yes' : '', 'demo']);
+      }
+      var acc = Math.round(60 + skill * 38);
+      plays.push([new Date(t.getTime() + 60000), email, st[1], songs[(i + sIdx) % songs.length], 'Own song', ['Rhythm', 'Lead', 'Drums'][i % 3],
+        level === 'Hard' ? 'Expert' : 'Normal', st[3] ? 'Slow speed, 4 lanes' : 'Normal speed, 4 lanes', acc, Math.max(1, Math.min(5, Math.round(acc / 20))), acc * 400]);
+    });
+  });
+  // IEP goal TEKS for the students with accommodations, from the set's own TEKS
+  var teks = {};
+  Q.forEach(function (q) { String(q.teks || '').split(',').forEach(function (c) { c = c.trim(); if (c) teks[c] = (teks[c] || 0) + 1; }); });
+  var top = Object.keys(teks).sort(function (a, b) { return teks[b] - teks[a]; }).slice(0, 2);
+  if (top.length) [1, 3, 6].forEach(function (i) { goals.push(['demo' + ('0' + (i + 1)).slice(-2) + DEMO_DOMAIN, DEMO_STUDENTS[i][0], top.join(', '), 'Demo (fake)']); });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    roster.getRange(roster.getLastRow() + 1, 1, rosterRows.length, rosterRows[0].length).setValues(rosterRows);
+  } finally {
+    lock.releaseLock();
+  }
+  if (results.length) appendRows_('Results', RESULTS_HEADERS, results);
+  if (plays.length) appendRows_('Song Plays', PLAYS_HEADERS, plays);
+  if (goals.length) appendRows_('Goals', GOALS_HEADERS, goals);
+  return { ok: true, students: rosterRows.length, answers: results.length, set: set.name };
+}
+
+/** Deletes every row whose email ends in @studio68.demo. Returns how many rows went. */
+function removeDemoData_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var removed = 0;
+  [['Roster', 0], ['Results', 1], ['Song Plays', 1], ['Goals', 0], ['Saves', 0], ['Radio', 1]].forEach(function (t) {
+    var sheet = ss.getSheetByName(t[0]);
+    if (!sheet || sheet.getLastRow() < 2) return;
+    var n = sheet.getLastRow() - 1, w = sheet.getLastColumn();
+    var range = sheet.getRange(2, 1, n, w);
+    var vals = range.getValues();
+    var keep = vals.filter(function (r) { return !isDemoEmail_(r[t[1]]); });
+    if (keep.length === vals.length) return;
+    removed += vals.length - keep.length;
+    range.clearContent();
+    if (keep.length) sheet.getRange(2, 1, keep.length, w).setValues(keep);
+  });
+  SpreadsheetApp.flush();
+  return removed;
 }
 
 /* =========================================================
@@ -1511,7 +1642,7 @@ function dashSaveRoster(changes) {
   var roster = readRoster_();
   function teacherFor(c, current) {
     if (!owner) return me.teacher;
-    if (c.teacher === undefined) return current || '';
+    if (c.teacher === undefined || sameTeacher_(c.teacher, current)) return current || '';
     var t = teacherName_(c.teacher);
     if (t === null) { problems.push('"' + c.teacher + '" is not on the Teachers list, so ' + (c.name || c.email) + ' kept their teacher.'); return current || ''; }
     return t;

@@ -174,6 +174,8 @@ function setRoster(list) {
 function teacherMatch(s) { return !isOwner() || !curTeacher || (curTeacher === '(none)' ? !s.teacher : s.teacher === curTeacher) || s.isNew; }
 function teacherOptions(cur, allLabel) {
   var names = teachersOrig.map(function (t) { return t.name; });
+  // also teachers that are only on the Roster (like "Demo Teacher" from Add demo data)
+  (rosterOrig || []).forEach(function (s) { if (s.teacher && names.indexOf(s.teacher) < 0) names.push(s.teacher); });
   if (cur && cur !== '(none)' && names.indexOf(cur) < 0) names.push(cur);
   return (allLabel ? '<option value="">' + esc(allLabel) + '</option>' : '<option value="">(no teacher)</option>') +
     names.map(function (n) { return '<option value="' + esc(n) + '"' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +

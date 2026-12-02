@@ -163,4 +163,29 @@ E.doGet({parameter:{teacher:'1'}});assert.equal(E.webAppUrl_(),'https://script.g
 assert.equal(E.dashLoad().url,'https://script.google.com/a/macros/brazosportisd.net/s/AKfycNEW/exec');
 E.email='lopez@x.org';
 console.log('game link: broken order fixed, ?teacher=1 trimmed, non-links refused, owner link kept');
+// 9. Demo data (Build 4.2): fake students on a WW2 set, only @studio68.demo rows removed
+E.email='teacher@x';
+let ww=E.dashNewSet('Unit 6: World War 2 test review');
+E.dashSaveQuestions(ww.tab,[['What was D-Day?','Allied invasion of Normandy','Pearl Harbor','Battle of Midway','V-E Day','','notes','113.41(c)(7)(D)'],
+ ['What was the Lend-Lease Act?','Aid to the Allies','A draft law','A war tax','A treaty','','','113.41(c)(7)(B)'],
+ ['Who were the Tuskegee Airmen?','Black U.S. pilots','Navajo code talkers','Army nurses','Marines','','','113.41(c)(7)(C), 113.41(c)(7)(D)']]);
+E.dashSetOpen(ww.tab,true);
+const realBefore=Object.keys(E.readRoster_()).length, resBefore=E.sheets.Results.getLastRow();
+for(const who of ['lopez@x.org','reed@x.org','casey.test@x']){E.email=who;assert.throws(()=>E.addDemoData());assert.throws(()=>E.removeDemoData());}
+E.email='teacher@x';E.addDemoData();E.addDemoData();   // twice: no duplicates
+let R9=E.readRoster_();const demo=Object.keys(R9).filter(e=>e.endsWith('@studio68.demo'));
+assert.equal(demo.length,12,'12 demo students, no duplicates');assert(demo.every(e=>R9[e].teacher==='Demo Teacher'&&R9[e].code.length===6));
+const demoRes=E.sheets.Results.data.slice(1).filter(r=>String(r[1]).endsWith('@studio68.demo'));
+assert(demoRes.length>150,'plenty of answers: '+demoRes.length);assert(demoRes.every(r=>r[3]==='Unit 6: World War 2 test review'),'answers use the WW2 set');
+assert(demoRes.some(r=>r[10]==='Yes'),'some guess flags');assert(demoRes.some(r=>/Read aloud/.test(r[9])),'accommodations recorded');
+assert(!E.readTeachers_().some(t=>t.name==='Demo Teacher'),'Demo Teacher is never on the student picker');
+let dr=E.dashReports('Demo Teacher');assert.deepEqual(dr.overview.map(o=>o.period),['Demo Teacher, Period 2','Demo Teacher, Period 4']);
+assert(dr.overview.every(o=>o.played===5&&o.roster===6),'5 of 6 played in each period');assert(dr.overview.some(o=>o.flags.length));assert.equal(dr.goals.length,3*2);
+const sr9=E.dashStudentReport('demo02@studio68.demo');assert(sr9.ok);
+// editing a demo student in the dashboard keeps Demo Teacher
+let ed=E.dashSaveRoster({edits:[{orig:'demo01@studio68.demo',email:'demo01@studio68.demo',name:'Avery D.',period:'2',teacher:'Demo Teacher'}]});assert(ed.ok,ed.problems);
+E.removeDemoData();
+assert.equal(Object.keys(E.readRoster_()).length,realBefore,'real students untouched');assert.equal(E.sheets.Results.getLastRow(),resBefore,'real answers untouched');
+assert(!JSON.stringify(E.sheets.Goals.data).includes('studio68.demo')&&!JSON.stringify(E.sheets['Song Plays'].data).includes('studio68.demo'));
+console.log('demo data: owner only, 12 fake students on the WW2 set, reports filled, removed cleanly');
 console.log('ALL DASHBOARD SERVER TESTS PASSED');
