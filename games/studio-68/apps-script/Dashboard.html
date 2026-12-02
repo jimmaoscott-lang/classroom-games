@@ -162,7 +162,7 @@ input[type=date].big{color-scheme:dark;max-width:220px}
 input.teks{min-width:150px}
 body.role-teacher .ownerOnly{display:none!important}
 #tab-teachers .tip{background:rgba(255,210,63,.12);border-left:4px solid var(--mustard);padding:10px 14px;border-radius:8px;line-height:1.5;font-size:14px}
-td select option{color:#222}
+select option,select optgroup,td select option{color:#222!important;background:#fff!important}
 @media print{
   body.print-cards #printArea{display:none}
   body.print-cards #cards,body.print-cards #cards *{visibility:visible}
@@ -295,9 +295,17 @@ td select option{color:#222}
 
   <!-- SETTINGS -->
   <section id="tab-settings" class="hidden">
+    <div class="panel hidden" id="gameLinkPanel">
+      <h2>Game link</h2>
+      <p class="sub">The web app link every class uses. The Links tab and the Studio 68 menu build every link from this. Copy it from Apps Script: <b>Deploy &gt; Manage deployments</b>, then <b>Copy</b> under Web app URL. It ends in <b>/exec</b>.</p>
+      <div class="row">
+        <div style="flex:1;min-width:240px"><input class="big" id="gameLink" placeholder="https://script.google.com/a/macros/brazosportisd.net/s/.../exec"></div>
+        <div style="align-self:flex-end"><button class="btn teal" onclick="saveGameLink()">Save link</button></div>
+      </div>
+    </div>
     <div class="panel">
       <h2>Radio</h2>
-      <p class="sub">When the Radio is on, students can share songs with their class period and play each other's songs. When it is off, the Radio button is hidden in the game.</p>
+      <p class="sub">When the Radio is on, students can share songs with their class (same teacher and period) and play each other's songs. When it is off, the Radio button is hidden in the game.</p>
       <span class="switch" id="radioSwitch" onclick="toggleRadio()"><span class="track"></span><span id="radioWord"></span></span>
       <div style="margin-top:14px"><button class="btn small" onclick="openRadioList()">See and hide shared songs</button></div>
     </div>
@@ -381,9 +389,10 @@ var GUIDE = [
   '<li>Click the blue <b>Deploy</b> button (top right) > <b>New deployment</b>. Click the gear next to "Select type" and pick <b>Web app</b>. (Already deployed? Use Manage deployments instead. See "Updating Code.gs later.")</li>' +
   '<li>Type a description like "Studio 68". Set <b>Execute as: Me</b>. Set <b>Who has access</b> to <b>Anyone within brazosportisd.net</b>. Click <b>Deploy</b>.</li>' +
   '<li>Click <b>Authorize access</b> and pick your school account. If you see "Google hasn\'t verified this app," click <b>Advanced</b>, then <b>Go to</b> the project name, then <b>Allow</b>.</li>' +
-  '<li>Copy the <b>Web app URL</b> (it ends in <b>/exec</b>). That is the student link for every class. Click <b>Done</b>.</li>' +
+  '<li>Copy the <b>Web app URL</b> (it ends in <b>/exec</b>). That is the student link for every class. Click <b>Done</b>. Keep it handy for step 10.</li>' +
   '<li>Go back to the Sheet and reload the page. Click <b>Studio 68 > Set up tabs</b>. This adds any missing tabs, including <b>Teachers</b>, and the <b>Teacher</b> column (column I) on the Roster.</li>' +
   '<li>Click <b>Studio 68 > Open teacher dashboard</b>, or open the Web app URL with <b>?teacher=1</b> on the end. Bookmark it.</li>' +
+  '<li>Go to <b>Settings > Game link</b>, paste the Web app URL, and click <b>Save link</b>. The Links tab and the Studio 68 menu use this link. (Google sometimes reports an old link on its own, so set it here.)</li>' +
   '<li>Go to the <b>Teachers</b> tab in the dashboard and add each teacher (see "Adding teachers").</li></ol>' +
   '<div class="tip">Keep the Sheet shared with no one else. Other teachers see their students through the dashboard only. If they could open the Sheet, they would see every student.</div>', 'owner'],
  ['h', 'Adding teachers (owner only)', '<p class="sub">The <b>Teachers</b> tab is the list students pick from at sign-in, and the list of people who can open this dashboard.</p><ol class="steps">' +
@@ -432,6 +441,7 @@ var GUIDE = [
   '<li>Click <b>Deploy > Manage deployments</b>.</li><li>Click the <b>pencil</b> (Edit) at the top right.</li><li>Under <b>Version</b>, pick <b>New version</b>. Click <b>Deploy</b>, then <b>Done</b>.</li></ol>' +
   '<div class="tip">Use Manage deployments, not New deployment. A new deployment makes a new link, and the link every class has would stop getting updates. To check what is running: Studio 68 > Check game version.</div>', 'owner'],
  ['g', 'Troubleshooting', '<ol class="steps">' +
+  '<li><b>"Sorry, unable to open the file at this time":</b> the link is old or in the wrong order. Use the link from Apps Script: Deploy > Manage deployments > Web app URL. The owner should paste it in <b>Settings > Game link</b> so the Links tab and menu show it.</li>' +
   '<li><b>Blank page or "could not load":</b> wait a few seconds and reload. If you are signed in to more than one Google account, Apps Script can get confused: use a Chrome profile (or a guest window) signed in to only your school account.</li>' +
   '<li><b>"This page is for the teacher only":</b> the account you are signed in with is not on the Teachers list. Switch to your school account, or ask Mr. Scott to add your email on the Teachers tab.</li>' +
   '<li><b>The dashboard says it could not read the Sheet:</b> Code.gs is older than Build 4, or the new version was not deployed. See "Updating Code.gs later."</li>' +
@@ -996,6 +1006,15 @@ function renderSettings() {
   $('radioWord').textContent = D.settings.radio ? 'Radio is ON' : 'Radio is OFF';
   $('dStart').value = D.settings.start || ''; $('dEnd').value = D.settings.end || '';
   $('dateLabel').textContent = D.settings.label;
+  $('gameLink').value = D.url || '';
+  $('gameLinkPanel').classList.toggle('hidden', D.version === 'Build 3' || D.version === 'Build 4');
+}
+function saveGameLink() {
+  busy(true);
+  call('dashSetGameLink', $('gameLink').value).then(function (r) {
+    if (!r.ok) throw new Error(r.error);
+    D.url = r.url; renderSettings(); renderLinks(); toast('Game link saved. The Links tab uses it now.');
+  }).catch(fail).then(function () { busy(false); });
 }
 function toggleRadio() {
   busy(true);

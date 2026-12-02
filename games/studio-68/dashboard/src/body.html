@@ -11,7 +11,7 @@
 input.teks{min-width:150px}
 body.role-teacher .ownerOnly{display:none!important}
 #tab-teachers .tip{background:rgba(255,210,63,.12);border-left:4px solid var(--mustard);padding:10px 14px;border-radius:8px;line-height:1.5;font-size:14px}
-td select option{color:#222}
+select option,select optgroup,td select option{color:#222!important;background:#fff!important}
 @media print{
   body.print-cards #printArea{display:none}
   body.print-cards #cards,body.print-cards #cards *{visibility:visible}
@@ -144,9 +144,17 @@ td select option{color:#222}
 
   <!-- SETTINGS -->
   <section id="tab-settings" class="hidden">
+    <div class="panel hidden" id="gameLinkPanel">
+      <h2>Game link</h2>
+      <p class="sub">The web app link every class uses. The Links tab and the Studio 68 menu build every link from this. Copy it from Apps Script: <b>Deploy &gt; Manage deployments</b>, then <b>Copy</b> under Web app URL. It ends in <b>/exec</b>.</p>
+      <div class="row">
+        <div style="flex:1;min-width:240px"><input class="big" id="gameLink" placeholder="https://script.google.com/a/macros/brazosportisd.net/s/.../exec"></div>
+        <div style="align-self:flex-end"><button class="btn teal" onclick="saveGameLink()">Save link</button></div>
+      </div>
+    </div>
     <div class="panel">
       <h2>Radio</h2>
-      <p class="sub">When the Radio is on, students can share songs with their class period and play each other's songs. When it is off, the Radio button is hidden in the game.</p>
+      <p class="sub">When the Radio is on, students can share songs with their class (same teacher and period) and play each other's songs. When it is off, the Radio button is hidden in the game.</p>
       <span class="switch" id="radioSwitch" onclick="toggleRadio()"><span class="track"></span><span id="radioWord"></span></span>
       <div style="margin-top:14px"><button class="btn small" onclick="openRadioList()">See and hide shared songs</button></div>
     </div>

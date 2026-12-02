@@ -127,3 +127,4 @@ Replaces "each teacher makes their own copy."
 - Other teachers get no access to the Sheet itself (only the owner is an editor). The Studio 68 menu is owner only.
 - Reports group classes by teacher + period ("Ms. Lopez, Period 2"); the Sheet's Class Overview tab does too.
 - Teachers see report dates but only the owner changes them.
+- Build 4.1: Settings > Game link. Google's own getUrl() returned an old deployment link in a broken order (/a/DOMAIN/macros/), so the menu link failed with "Sorry, unable to open the file." The owner pastes the real link once; it is never overwritten.

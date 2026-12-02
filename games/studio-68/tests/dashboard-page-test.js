@@ -115,6 +115,15 @@ const page_url='file://'+path.join(__dirname,'../dashboard/index.html');
  await p.selectOption('#repTeacher','Mr. Reed');await p.waitForTimeout(300);const ro=await p.textContent('#r-overview');assert(/Period 5/.test(ro)&&!/Period 1/.test(ro)&&!/Lopez/.test(ro),'Teacher filter on reports');
  await p.screenshot({path:SHOTS+'/9-reports-filter.png',fullPage:true});
  console.log('owner: Teachers list saved (bad row refused), Teacher column on Roster, Roster and Reports Teacher filters ok');
+ // dropdown names readable (dark text on light list), Game link saves and feeds the Links tab
+ const optColors=await p.$$eval('#rosterTeacher option, #rosterTable select option, #repTeacher option',os=>os.map(o=>{const c=getComputedStyle(o);return c.color+'|'+c.backgroundColor;}));
+ assert(optColors.length>3&&optColors.every(c=>c==='rgb(34, 34, 34)|rgb(255, 255, 255)'),'dropdown options readable: '+[...new Set(optColors)]);
+ await p.click('[data-tab=settings]');assert(await p.isVisible('#gameLinkPanel'));
+ await p.fill('#gameLink','https://script.google.com/a/brazosportisd.net/macros/s/AKfycTEST/exec?teacher=1');await p.click('text=Save link');await p.waitForTimeout(200);
+ assert.equal(await p.inputValue('#gameLink'),'https://script.google.com/a/macros/brazosportisd.net/s/AKfycTEST/exec');
+ await p.click('[data-tab=links]');assert.equal(await p.inputValue('#lDash'),'https://script.google.com/a/macros/brazosportisd.net/s/AKfycTEST/exec?teacher=1');
+ await p.screenshot({path:SHOTS+'/13-game-link.png'});
+ console.log('owner: dropdown names readable, Game link saved and fixed, Links tab uses it');
  assert.deepEqual(errs,[],'page errors: '+errs.join('; '));
 
  // 7. a teacher (Ms. Lopez): same page, only her students, owner tabs gone

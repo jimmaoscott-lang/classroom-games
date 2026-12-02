@@ -18,9 +18,10 @@ var GUIDE = [
   '<li>Click the blue <b>Deploy</b> button (top right) > <b>New deployment</b>. Click the gear next to "Select type" and pick <b>Web app</b>. (Already deployed? Use Manage deployments instead. See "Updating Code.gs later.")</li>' +
   '<li>Type a description like "Studio 68". Set <b>Execute as: Me</b>. Set <b>Who has access</b> to <b>Anyone within brazosportisd.net</b>. Click <b>Deploy</b>.</li>' +
   '<li>Click <b>Authorize access</b> and pick your school account. If you see "Google hasn\'t verified this app," click <b>Advanced</b>, then <b>Go to</b> the project name, then <b>Allow</b>.</li>' +
-  '<li>Copy the <b>Web app URL</b> (it ends in <b>/exec</b>). That is the student link for every class. Click <b>Done</b>.</li>' +
+  '<li>Copy the <b>Web app URL</b> (it ends in <b>/exec</b>). That is the student link for every class. Click <b>Done</b>. Keep it handy for step 10.</li>' +
   '<li>Go back to the Sheet and reload the page. Click <b>Studio 68 > Set up tabs</b>. This adds any missing tabs, including <b>Teachers</b>, and the <b>Teacher</b> column (column I) on the Roster.</li>' +
   '<li>Click <b>Studio 68 > Open teacher dashboard</b>, or open the Web app URL with <b>?teacher=1</b> on the end. Bookmark it.</li>' +
+  '<li>Go to <b>Settings > Game link</b>, paste the Web app URL, and click <b>Save link</b>. The Links tab and the Studio 68 menu use this link. (Google sometimes reports an old link on its own, so set it here.)</li>' +
   '<li>Go to the <b>Teachers</b> tab in the dashboard and add each teacher (see "Adding teachers").</li></ol>' +
   '<div class="tip">Keep the Sheet shared with no one else. Other teachers see their students through the dashboard only. If they could open the Sheet, they would see every student.</div>', 'owner'],
  ['h', 'Adding teachers (owner only)', '<p class="sub">The <b>Teachers</b> tab is the list students pick from at sign-in, and the list of people who can open this dashboard.</p><ol class="steps">' +
@@ -69,6 +70,7 @@ var GUIDE = [
   '<li>Click <b>Deploy > Manage deployments</b>.</li><li>Click the <b>pencil</b> (Edit) at the top right.</li><li>Under <b>Version</b>, pick <b>New version</b>. Click <b>Deploy</b>, then <b>Done</b>.</li></ol>' +
   '<div class="tip">Use Manage deployments, not New deployment. A new deployment makes a new link, and the link every class has would stop getting updates. To check what is running: Studio 68 > Check game version.</div>', 'owner'],
  ['g', 'Troubleshooting', '<ol class="steps">' +
+  '<li><b>"Sorry, unable to open the file at this time":</b> the link is old or in the wrong order. Use the link from Apps Script: Deploy > Manage deployments > Web app URL. The owner should paste it in <b>Settings > Game link</b> so the Links tab and menu show it.</li>' +
   '<li><b>Blank page or "could not load":</b> wait a few seconds and reload. If you are signed in to more than one Google account, Apps Script can get confused: use a Chrome profile (or a guest window) signed in to only your school account.</li>' +
   '<li><b>"This page is for the teacher only":</b> the account you are signed in with is not on the Teachers list. Switch to your school account, or ask Mr. Scott to add your email on the Teachers tab.</li>' +
   '<li><b>The dashboard says it could not read the Sheet:</b> Code.gs is older than Build 4, or the new version was not deployed. See "Updating Code.gs later."</li>' +

@@ -2,6 +2,7 @@
  * STUDIO '68 - Guitar Hero style review game
  * Code.gs  |  Build 4 (one Sheet, many teachers: Teachers tab, Teacher column on the Roster,
  *                      teacher sign-in picker, Radio by teacher + period, dashboard roles)
+ *            Build 4.1: Settings > Game link (the menu and Links tab showed an old link).
  *            Build 3 added the teacher dashboard (web app link + ?teacher=1).
  *
  * Built from The Exiled Crown's reporting system (shared/reporting/exiled-crown-Code.gs.reference).
@@ -13,7 +14,7 @@
  * - Teacher menu "Studio 68": Set up tabs, Update reports, Make student report, backup codes, Radio on/off, New season
  */
 
-var GAME_VERSION = 'Build 4';
+var GAME_VERSION = 'Build 4.1';
 
 // The game page loads straight from GitHub, so new builds need no pasting.
 //   Student link:       .../exec          -> the "live" branch
@@ -1345,19 +1346,41 @@ function escHtml_(s) {
   return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
 }
 
-/** Saves the web app link so the menu and Links tab can show it. */
+/** Saves the web app link so the menu and Links tab can show it.
+ *  Google sometimes reports an old link or one in a broken order (script.google.com/a/DOMAIN/macros/...),
+ *  so a link the owner pasted in Settings > Game link always wins and is never overwritten. */
 function rememberWebAppUrl_() {
   try {
-    var url = ScriptApp.getService().getUrl();
-    if (url && /\/exec$/.test(url)) PropertiesService.getScriptProperties().setProperty('WEB_APP_URL', url);
+    var props = PropertiesService.getScriptProperties();
+    if (props.getProperty('WEB_APP_URL_SET_BY_OWNER') === 'yes') return;
+    var url = fixWebAppUrl_(ScriptApp.getService().getUrl());
+    if (url) props.setProperty('WEB_APP_URL', url);
   } catch (err) {}
+}
+
+/** Puts a district link in the order that opens: script.google.com/a/macros/DOMAIN/s/ID/exec. '' if it is not a web app link. */
+function fixWebAppUrl_(url) {
+  url = String(url || '').trim().replace(/[?#].*$/, '');
+  url = url.replace(/^https?:\/\/script\.google\.com\/a\/(?!macros\/)([^\/]+)\/macros\/s\//i, 'https://script.google.com/a/macros/$1/s/');
+  return /^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/.test(url) ? url : '';
 }
 
 function webAppUrl_() {
   var url = '';
   try { url = PropertiesService.getScriptProperties().getProperty('WEB_APP_URL') || ''; } catch (err) {}
   if (!url) { try { url = ScriptApp.getService().getUrl() || ''; } catch (err2) {} }
-  return url;
+  return fixWebAppUrl_(url) || url;
+}
+
+/** Settings > Game link (owner only): the link copied from Deploy > Manage deployments. */
+function dashSetGameLink(url) {
+  requireOwner_();
+  var fixed = fixWebAppUrl_(url);
+  if (!fixed) return { ok: false, error: 'That does not look like the web app link. Copy it from Apps Script: Deploy > Manage deployments > Web app URL. It ends in /exec.' };
+  var props = PropertiesService.getScriptProperties();
+  props.setProperty('WEB_APP_URL', fixed);
+  props.setProperty('WEB_APP_URL_SET_BY_OWNER', 'yes');
+  return { ok: true, url: fixed };
 }
 
 /** Menu: Studio 68 > Open teacher dashboard. */

@@ -542,6 +542,15 @@ function renderSettings() {
   $('radioWord').textContent = D.settings.radio ? 'Radio is ON' : 'Radio is OFF';
   $('dStart').value = D.settings.start || ''; $('dEnd').value = D.settings.end || '';
   $('dateLabel').textContent = D.settings.label;
+  $('gameLink').value = D.url || '';
+  $('gameLinkPanel').classList.toggle('hidden', D.version === 'Build 3' || D.version === 'Build 4');
+}
+function saveGameLink() {
+  busy(true);
+  call('dashSetGameLink', $('gameLink').value).then(function (r) {
+    if (!r.ok) throw new Error(r.error);
+    D.url = r.url; renderSettings(); renderLinks(); toast('Game link saved. The Links tab uses it now.');
+  }).catch(fail).then(function () { busy(false); });
 }
 function toggleRadio() {
   busy(true);

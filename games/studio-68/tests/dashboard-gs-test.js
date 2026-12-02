@@ -150,4 +150,17 @@ E.email='lopez@x.org';assert.throws(()=>E.dashLoad());assert(/teacher only/.test
 E.email='teacher@x';E.updateReports();const ov=E.sheets['Class Overview'].data.map(r=>r[0]);assert(ov.includes('MR. REED, PERIOD 3'),'Sheet Class Overview groups by teacher too');
 console.log('owner: Teacher filter, classes by teacher + period, rename moves students, removed teacher locked out');
 
+// 8. Game link (Build 4.1): broken-order and old links fixed; the owner's pasted link always wins
+assert.equal(E.fixWebAppUrl_('https://script.google.com/a/brazosportisd.net/macros/s/AKfyc_OLD-1/exec'),'https://script.google.com/a/macros/brazosportisd.net/s/AKfyc_OLD-1/exec','broken order fixed');
+assert.equal(E.fixWebAppUrl_('https://script.google.com/a/macros/brazosportisd.net/s/AKfycNEW/exec?teacher=1&test=1'),'https://script.google.com/a/macros/brazosportisd.net/s/AKfycNEW/exec','extra ?teacher=1 trimmed');
+assert.equal(E.fixWebAppUrl_('https://script.google.com/macros/s/AKfycX/exec'),'https://script.google.com/macros/s/AKfycX/exec');
+assert.equal(E.fixWebAppUrl_('https://docs.google.com/spreadsheets/d/abc/edit'),'');assert.equal(E.fixWebAppUrl_('https://script.google.com/macros/s/AKfycX/dev'),'');
+E.email='teacher@x';
+assert(!E.dashSetGameLink('not a link').ok);
+let gl=E.dashSetGameLink(' https://script.google.com/a/macros/brazosportisd.net/s/AKfycNEW/exec?teacher=1 ');assert(gl.ok);
+E.ScriptApp.getService=()=>({getUrl:()=>'https://script.google.com/a/brazosportisd.net/macros/s/AKfyc_OLD/exec'});
+E.doGet({parameter:{teacher:'1'}});assert.equal(E.webAppUrl_(),'https://script.google.com/a/macros/brazosportisd.net/s/AKfycNEW/exec','owner link not overwritten by Google\'s old link');
+assert.equal(E.dashLoad().url,'https://script.google.com/a/macros/brazosportisd.net/s/AKfycNEW/exec');
+E.email='lopez@x.org';
+console.log('game link: broken order fixed, ?teacher=1 trimmed, non-links refused, owner link kept');
 console.log('ALL DASHBOARD SERVER TESTS PASSED');
