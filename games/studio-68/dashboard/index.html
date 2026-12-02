@@ -251,14 +251,17 @@ select option,select optgroup,td select option{color:#222!important;background:#
         <div class="row" style="margin-bottom:10px">
           <button class="btn small teal" onclick="addQuestion()">+ Add a question</button>
           <span id="tekWarn"></span>
-          <div class="spacer"></div>
-          <button class="btn small danger" onclick="deleteSet()">Delete this set</button>
         </div>
         <div class="tablewrap"><table id="qTable">
           <thead><tr><th style="min-width:240px">Question</th><th style="min-width:150px">Correct answer</th><th style="min-width:130px">Wrong 1</th><th style="min-width:130px">Wrong 2</th><th style="min-width:130px">Wrong 3</th><th style="min-width:130px">Wrong 4 (Hard)</th><th style="min-width:100px">Resource tag</th><th style="min-width:170px">TEKS</th><th></th></tr></thead>
           <tbody></tbody>
         </table></div>
         <datalist id="teksChoices"></datalist>
+        <div class="row" style="margin-top:28px;padding-top:16px;border-top:1px solid rgba(255,90,110,.3)">
+          <span class="note" style="font-size:13px">Removes this set's tab from the Sheet. Answers already in Results stay.</span>
+          <div class="spacer"></div>
+          <button class="btn small danger" onclick="deleteSet()">Delete this set...</button>
+        </div>
       </div>
     </div>
   </section>
