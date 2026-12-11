@@ -13,8 +13,8 @@ const w=dom.window,d=w.document;const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1;};
 (async()=>{
  await sleep(500);
- ok(d.title==='Hold the Keep: Fall EOC Review 1','title: '+d.title);
- ok(/Fall EOC Review 1/.test(d.querySelector('#start .sub').textContent),'start subtitle');
+ ok(d.title==='Hold the Keep: Fall Semester Exam Review','title: '+d.title);
+ ok(/Fall Semester Exam Review/.test(d.querySelector('#start .sub').textContent),'start subtitle');
  ok(d.querySelectorAll('#start [data-exit]').length>=1,'Exit / Start over on start screen');
  d.getElementById('nm').value='Test Student';d.getElementById('startbtn').click();await sleep(400);
  const g=w.__game,QS=g.QS;ok(!!g.S,'game started');
@@ -43,7 +43,7 @@ const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1;};
  for(let k=0;k<40&&!d.getElementById('end').classList.contains('on');k++)await sleep(100);
  ok(d.getElementById('end').classList.contains('on'),'end screen shows');
  const rep=d.getElementById('report').value;console.log('--- report ---\n'+rep+'\n---');
- ok(/^Hold the Keep: Fall EOC Review 1/.test(rep),'report header');
+ ok(/^Hold the Keep: Fall Semester Exam Review/.test(rep),'report header');
  ok(/Need to review: #2 \(TEKS 3B\)/.test(rep),'missed list has TEKS');
  ok(/TEKS to review: /.test(rep)&&!/TEKS to review: None/.test(rep),'TEKS to review line');
  ok(d.querySelectorAll('#end [data-exit]').length>=1,'Exit / Start over on end screen');

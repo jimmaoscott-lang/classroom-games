@@ -17,10 +17,10 @@ fetched=[];page=E.doGet({parameter:{game:'keep',test:'1'}});ok(/\/main\/games\/h
 E.UrlFetchApp.fetch=()=>({getResponseCode:()=>404,getContentText:()=>''});
 page=E.doGet({parameter:{game:'keep'}});ok(/could not load/.test(page.html),'clear message if GitHub cannot be reached');
 page=E.doGet({parameter:{}});ok(page.file==='Index'||/STUDIO68_PAGE/.test(page.html||''),'plain link still opens Studio 68');
-// 2. teacher imports the Fall EOC Review 1 set and turns it on
+// 2. teacher imports the Fall Semester Exam Review set and turns it on
 E.email='teacher@x';
-const rows=fs.readFileSync(path.join(__dirname,'../questions/fall-eoc-review-1-studio68.tsv'),'utf8').trim().split('\n').slice(1).map(l=>l.split('\t'));
-const ns=E.dashNewSet('Fall EOC Review 1',rows);ok(ns.ok,'set imported ('+rows.length+' rows)');
+const rows=fs.readFileSync(path.join(__dirname,'../questions/fall-semester-exam-review-studio68.tsv'),'utf8').trim().split('\n').slice(1).map(l=>l.split('\t'));
+const ns=E.dashNewSet('Fall Semester Exam Review',rows);ok(ns.ok,'set imported ('+rows.length+' rows)');
 E.dashSetOpen(ns.tab,true);
 const qs=E.getQuestions(ns.tab).questions;ok(qs.length===79,'all 79 questions read back from the sheet');
 // 3. a student plays it
@@ -38,8 +38,8 @@ const w=dom.window,d=w.document;
  await sleep(400);
  ok(d.getElementById('keepreg').style.display==='','new student is asked for a class');
  const opts=[...d.querySelectorAll('#keepset option')].map(o=>o.textContent);
- ok(opts.includes('Sample: Vietnam Era')&&opts.includes('Fall EOC Review 1'),'student sees both open sets: '+opts.join(' | '));
- const sel=d.getElementById('keepset');sel.value=String(w.KEEP.sets.findIndex(x=>x.name==='Fall EOC Review 1'));sel.dispatchEvent(new w.Event('change'));await sleep(300);
+ ok(opts.includes('Sample: Vietnam Era')&&opts.includes('Fall Semester Exam Review'),'student sees both open sets: '+opts.join(' | '));
+ const sel=d.getElementById('keepset');sel.value=String(w.KEEP.sets.findIndex(x=>x.name==='Fall Semester Exam Review'));sel.dispatchEvent(new w.Event('change'));await sleep(300);
  ok(w.__game.QS.length===79&&w.KEEP.ready&&w.__game.QS[0].teks==='113.41(d)(8)(A)','picked set loads from the sheet: 79 questions with TEKS');
  d.getElementById('nm').value='Pat Sample';d.getElementById('keepperiod').value='2';d.getElementById('startbtn').click();await sleep(300);
  ok(!!w.__game.S,'game starts '+d.getElementById('nmerr').textContent);
@@ -49,9 +49,9 @@ const w=dom.window,d=w.document;
  g.S.qOpen=false;d.getElementById('qm').classList.remove('on');g.S.over=true;g.S.won=false;g.S.overT=0.05;await sleep(800);
  const res=E.sheets.Results.data.slice(1).filter(r=>r&&r[1]==='pat.sample@x');
  ok(res.length===10,'10 answers in the Results tab ['+res.length+']');
- ok(res.every(r=>r[3]==='Fall EOC Review 1'&&r[11]==='Hold the Keep'&&String(r[2])==='2'),'rows carry set name, class period and Event tag "Hold the Keep"');
+ ok(res.every(r=>r[3]==='Fall Semester Exam Review'&&r[11]==='Hold the Keep'&&String(r[2])==='2'),'rows carry set name, class period and Event tag "Hold the Keep"');
  ok(res.some(r=>/^113\.41\(d\)/.test(r[7]))&&res.filter(r=>r[8]==='Wrong').length===3,'TEKS codes and Right/Wrong recorded');
- ok(/^Hold the Keep: Fall EOC Review 1/.test(d.getElementById('report').value),'copy report names the set');
+ ok(/^Hold the Keep: Fall Semester Exam Review/.test(d.getElementById('report').value),'copy report names the set');
  ok(errs.length===0,'no page errors '+JSON.stringify(errs));
  w.close();
 })();

@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hold the Keep: Fall EOC Review 1</title>
+<title>Hold the Keep: Fall Semester Exam Review</title>
 <meta name="claude:search" content="A castle defense review game for U.S. History since 1877. Players answer multiple choice review questions to earn wood, food, stone and gold, then build walls, towers and soldiers to hold the keep through eight raids. It ends with a results report to copy, listing missed questions and TEKS to review. Similar to a tower defense or real-time strategy game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -198,7 +198,7 @@ textarea{width:100%;height:150px;box-sizing:border-box;font-family:inherit;font-
 
 <div class="screen on" id="start"><div class="big">
  <h1>Hold the Keep</h1>
- <div class="sub">Fall EOC Review 1: U.S. History since 1877</div>
+ <div class="sub">Fall Semester Exam Review: U.S. History since 1877</div>
  <ul>
   <li>Tap the forest, quarry, farms or gold mine to answer a question.</li>
   <li>Spend what you earn on troops, towers and walls.</li>
@@ -243,7 +243,7 @@ const $=id=>document.getElementById(id);
 const stage=$('stage'),cv=$('cv'),ctx=cv.getContext('2d');
 let R=1;
 
-/* ---------------- QUESTIONS (Fall EOC Review 1, #1-81; open response #39 and #44 left out) ---------------- */
+/* ---------------- QUESTIONS (Fall Semester Exam Review, #1-81; open response #39 and #44 left out) ---------------- */
 const QS=[
 {"n": 1, "tag": "8A", "teks": "113.41(d)(8)(A)", "q": "What was the purpose of the Marshall Plan?", "a": ["Rebuild Western Europe after World War II", "Reconstruct Japan after World War II", "Provide military aid to NATO members", "Create trade barriers against Eastern Europe"]},
 {"n": 2, "tag": "3B", "teks": "113.41(d)(3)(B)", "q": "Which outcomes are effects of labor unions?", "a": ["Higher wages, safer working conditions, and an end to child labor", "Higher wages and reduced federal involvement", "Lower wages and safer working conditions", "Reduced federal involvement and an end to child labor"]},
@@ -1236,7 +1236,7 @@ function endGame(){
  $('endsub').textContent=S.won?'You held the keep through all '+WAVES.length+' raids.':'The raiders broke through during raid '+S.wave+' of '+WAVES.length+'.';
  $('e-score').textContent=S.score.toLocaleString();$('e-first').textContent=first+' of '+seen;$('e-kills').textContent=S.kills;
  const pct=seen?Math.round(first/seen*100):0;
- const lines=['Hold the Keep: '+(window.KEEP&&KEEP.set?KEEP.set.name:'Fall EOC Review 1'),'Name: '+S.name,'Result: '+(S.won?'Won, survived all '+WAVES.length+' raids':'Castle fell during raid '+S.wave+' of '+WAVES.length),'Difficulty: '+DIFF[S.diff].name+' (+'+DIFF[S.diff].amt+' per right answer, +'+DIFF[S.diff].gold+' gold)','Score: '+S.score.toLocaleString(),'Right on first try: '+first+' of '+seen+' questions ('+pct+'%)','Total answers: '+S.answers+' ('+S.correct+' correct)','Need to review: '+(missed.length?missed.map(q=>(typeof q.n==='number'?'#':'')+q.n+' (TEKS '+q.tag+')').join('; '):'Nothing missed!'),'TEKS to review: '+(missed.length?teksMiss(missed):'None')];
+ const lines=['Hold the Keep: '+(window.KEEP&&KEEP.set?KEEP.set.name:'Fall Semester Exam Review'),'Name: '+S.name,'Result: '+(S.won?'Won, survived all '+WAVES.length+' raids':'Castle fell during raid '+S.wave+' of '+WAVES.length),'Difficulty: '+DIFF[S.diff].name+' (+'+DIFF[S.diff].amt+' per right answer, +'+DIFF[S.diff].gold+' gold)','Score: '+S.score.toLocaleString(),'Right on first try: '+first+' of '+seen+' questions ('+pct+'%)','Total answers: '+S.answers+' ('+S.correct+' correct)','Need to review: '+(missed.length?missed.map(q=>(typeof q.n==='number'?'#':'')+q.n+' (TEKS '+q.tag+')').join('; '):'Nothing missed!'),'TEKS to review: '+(missed.length?teksMiss(missed):'None')];
  $('report').value=lines.join('\n');
  $('copybtn').textContent='Copy results';
  $('end').classList.add('on');
@@ -1523,7 +1523,7 @@ window.__game={get S(){return S},buy,openQ,NODES,QS,RPOSTS,DIFF,WAVES,startWave:
 /* ---------------- STUDIO 68 CONNECTION ----------------
    When this page is opened from the Studio 68 web app (link ending ?game=keep), it uses the
    same sign-in, the same question sets the teacher turns on in the dashboard, and the same
-   Results tab. Opened anywhere else, it plays the built-in Fall EOC Review 1 questions. */
+   Results tab. Opened anywhere else, it plays the built-in Fall Semester Exam Review questions. */
 {
 const G=window.__game,$k=id=>document.getElementById(id);
 const hasServer=()=>typeof google!=='undefined'&&google.script&&google.script.run;

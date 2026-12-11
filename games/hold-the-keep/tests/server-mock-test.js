@@ -20,14 +20,14 @@ function run(startup,opts={}){
 }
 (async()=>{
  // 1. student on the roster, two sets turned on
- let {w,d,calls,errs}=run({email:'pat.sample@x',student:{onRoster:true,name:'Pat Sample',period:'3',teacher:'Teacher A',reduced:false},sets:[{number:1,name:'Fall EOC Review 1',questionTab:'Fall EOC Review 1'},{number:2,name:'Cold War',questionTab:'Cold War'}],teachers:['Teacher A']});
+ let {w,d,calls,errs}=run({email:'pat.sample@x',student:{onRoster:true,name:'Pat Sample',period:'3',teacher:'Teacher A',reduced:false},sets:[{number:1,name:'Fall Semester Exam Review',questionTab:'Fall Semester Exam Review'},{number:2,name:'Cold War',questionTab:'Cold War'}],teachers:['Teacher A']});
  await sleep(300);
  ok(d.getElementById('nm').value==='Pat Sample','name filled from the roster');
  ok(d.querySelectorAll('#keepset option').length===3,'set menu lists both turned-on sets');
  d.getElementById('startbtn').click();await sleep(50);
  ok(!w.__game.S&&/Pick a question set/.test(d.getElementById('nmerr').textContent),'cannot start before picking a set');
  const sel=d.getElementById('keepset');sel.value='0';sel.dispatchEvent(new w.Event('change'));await sleep(200);
- ok(calls.some(c=>c.fn==='getQuestions'&&c.args[0]==='Fall EOC Review 1'),'loads the picked set from the sheet');
+ ok(calls.some(c=>c.fn==='getQuestions'&&c.args[0]==='Fall Semester Exam Review'),'loads the picked set from the sheet');
  const QS=w.__game.QS;ok(QS.length===6&&QS[0].a.length===4&&QS[5].a.length===3,'questions loaded (4 choices, blank wrong answer skipped)');
  ok(QS[0].tag==='8A'&&QS[1].tag==='no TEKS','TEKS shown short in the report');
  ok(d.getElementById('keepreg').style.display==='none','no class picker for a student on the roster');
@@ -41,13 +41,13 @@ function run(startup,opts={}){
  logged=calls.filter(c=>c.fn==='logAnswers').flatMap(c=>c.args[0]);
  ok(logged.length===6,'all 6 answers sent by the end of the game');
  const r0=logged[0];
- ok(r0.set==='Fall EOC Review 1'&&r0.tab==='Fall EOC Review 1'&&r0.event==='Hold the Keep'&&r0.difficulty==='Normal'&&/Sample question/.test(r0.question)&&['Right','Wrong'].includes(r0.result),'Results row has set, tab, difficulty, question, result and Event tag "Hold the Keep"');
+ ok(r0.set==='Fall Semester Exam Review'&&r0.tab==='Fall Semester Exam Review'&&r0.event==='Hold the Keep'&&r0.difficulty==='Normal'&&/Sample question/.test(r0.question)&&['Right','Wrong'].includes(r0.result),'Results row has set, tab, difficulty, question, result and Event tag "Hold the Keep"');
  ok(logged.filter(x=>x.result==='Wrong').length===3&&logged.slice(0,3).every(x=>x.guess),'3 fast wrong answers in a row are flagged as guesses');
- ok(/Hold the Keep: Fall EOC Review 1/.test(d.getElementById('report').value),'copy report still made');
+ ok(/Hold the Keep: Fall Semester Exam Review/.test(d.getElementById('report').value),'copy report still made');
  ok(errs.length===0,'no page errors '+JSON.stringify(errs));w.close();
 
  // 2. new student, not on the roster, one set, reduced choices
- ({w,d,calls,errs}=run({email:'new.kid@x',student:{onRoster:false,name:'',period:'',reduced:true},sets:[{number:1,name:'Fall EOC Review 1',questionTab:'Fall EOC Review 1'}],teachers:['Teacher A','Teacher B']}));
+ ({w,d,calls,errs}=run({email:'new.kid@x',student:{onRoster:false,name:'',period:'',reduced:true},sets:[{number:1,name:'Fall Semester Exam Review',questionTab:'Fall Semester Exam Review'}],teachers:['Teacher A','Teacher B']}));
  await sleep(300);
  ok(w.__game.QS.length===6&&w.__game.QS[0].a.length===3,'only one set: loads by itself; Reduced choices gives 3 choices');
  ok(d.getElementById('keepreg').style.display===''&&d.querySelectorAll('#keepteacher option').length===4,'class picker shows teachers and "not listed"');
