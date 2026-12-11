@@ -24,7 +24,7 @@ const page_url='file://'+path.join(__dirname,'../dashboard/index.html');
 
  // 2. owner
  ({p,errs}=await open('teacher@x'));
- await p.waitForSelector('#app:not(.hidden)');await p.screenshot({path:SHOTS+'/1-roster.png',fullPage:true});
+ await p.waitForSelector('#app:not(.hidden)');await p.screenshot({path:SHOTS+'/0-games.png',fullPage:true});await p.click('[data-tab=roster]');await p.screenshot({path:SHOTS+'/1-roster.png',fullPage:true});
  assert.equal(await p.locator('#rosterTable tbody tr').count(),3);
  // edit a name and a checkbox -> yellow + save bar -> save
  await p.fill('#rosterTable tbody tr:nth-child(1) input[data-k=name]','Avery Q. Example');
@@ -129,7 +129,8 @@ const page_url='file://'+path.join(__dirname,'../dashboard/index.html');
  // 7. a teacher (Ms. Lopez): same page, only her students, owner tabs gone
  const T=await open('lopez@x.org');const tp=T.p;
  await tp.waitForSelector('#app:not(.hidden)');
- assert.deepEqual(await tp.$$eval('#tabs button',bs=>bs.map(b=>b.dataset.tab)),['roster','reports','links','guide'],'teacher tabs');
+ assert.deepEqual(await tp.$$eval('#tabs button',bs=>bs.map(b=>b.dataset.tab)),['games','alltime','roster','reports','links','guide'],'teacher tabs');
+ await tp.click('[data-tab=roster]');
  assert(/Signed in as teacher: Ms. Lopez/.test(await tp.textContent('header')));
  assert.equal(await tp.locator('#rosterTable tbody tr').count(),2,'two Lopez students');assert(!/Casey/.test(await tp.textContent('#rosterTable')));
  assert(await tp.isHidden('#rosterTable th:has-text("Teacher")'));assert(await tp.isHidden('#rosterTeacher'));

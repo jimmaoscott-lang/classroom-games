@@ -10,7 +10,7 @@ const dashFns=[...src.matchAll(/^function (dash[A-Za-z]+)\(/gm)].map(m=>m[1]);
 const ownerOnly=dashFns.filter(fn=>/^[^{]*\{\s*requireOwner_\(\);/.test(src.split('function '+fn+'(')[1]));
 const shared=dashFns.filter(fn=>/^[^{]*\{\s*var me = requireStaff_\(\);/.test(src.split('function '+fn+'(')[1]));
 assert.equal(ownerOnly.length+shared.length,dashFns.length,'every dash function starts with requireOwner_() or requireStaff_(): '+dashFns.filter(f=>!ownerOnly.includes(f)&&!shared.includes(f)));
-assert.deepEqual(shared.sort(),['dashAddGoal','dashLoad','dashMakeCodes','dashRemoveStudent','dashReports','dashSaveRoster','dashStudentReport'],'shared list');
+assert.deepEqual(shared.sort(),['dashAddGoal','dashHub','dashLoad','dashMakeCodes','dashRemoveStudent','dashReports','dashSaveRoster','dashStudentReport'],'shared list');
 assert(ownerOnly.includes('dashSaveTeachers')&&ownerOnly.includes('dashNewSeason')&&ownerOnly.includes('dashSaveQuestions')&&ownerOnly.includes('dashSetDates'));
 for(const who of ['student.one@x','coteacher@x','']){
   E.email=who;

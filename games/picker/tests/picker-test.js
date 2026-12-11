@@ -29,3 +29,33 @@ p=E.doGet({parameter:{}});ok(!/GAME_PICKER_PAGE/.test(p.html||'')&&p.title!=='Pi
 p=E.doGet({parameter:{teacher:'1'}});ok(!/GAME_PICKER_PAGE/.test(p.html||''),'?teacher=1 still opens the dashboard');
 const dash=fs.readFileSync(path.join(__dirname,'../../studio-68/dashboard/index.html'),'utf8');
 ok(/lPick'.*\?game=pick'/.test(dash)&&/lPickTest'.*\?game=pick&test=1'/.test(dash),'dashboard Links tab shows the one link and its test link');
+
+// Build 4.5: the game list (games/registry.json) adds buttons and ?game=ID links with no Code.gs paste
+const REG=fs.readFileSync(path.join(__dirname,'../../registry.json'),'utf8');
+const reg3=JSON.parse(REG);reg3.games.push({id:'new-game',name:'New Game',what:'A test game.',path:'/games/new-game/game/index.html',marker:'NEW_GAME_PAGE',events:['New Game'],colors:['#112233','#445566']});
+const mainOnly=JSON.stringify(reg3);
+E.UrlFetchApp.fetch=u=>{fetched.push(u);const live=/\/live\//.test(u);
+ if(/registry\.json$/.test(u))return {getResponseCode:()=>200,getContentText:()=>live?REG:mainOnly};
+ if(/picker/.test(u))return {getResponseCode:()=>200,getContentText:()=>PAGE};
+ if(/new-game/.test(u))return {getResponseCode:()=>200,getContentText:()=>'<!-- NEW_GAME_PAGE --><html></html>'};
+ return {getResponseCode:()=>200,getContentText:()=>'<!-- STUDIO68_PAGE --><html></html>'};};
+fetched=[];p=E.doGet({parameter:{game:'pick'}});L=links(p.html);
+ok(L.d.querySelectorAll('a.game').length===2&&L.studio===URL&&L.keep===URL+'?game=keep','live picker: the two live games from the game list');
+ok(/Every game uses the same review questions/.test(p.html),'picker text covers more than two games');
+p=E.doGet({parameter:{game:'pick',test:'1'}});L=links(p.html);
+const ng=L.d.querySelector('#new-game');
+ok(L.d.querySelectorAll('a.game').length===3&&ng&&ng.getAttribute('href')===URL+'?game=new-game&test=1'&&/Play New Game/.test(ng.textContent),'test picker: a game added to the list on main shows up with its test link');
+ok(L.studio===URL+'?test=1'&&L.keep===URL+'?game=keep&test=1','test picker: Studio 68 and Hold the Keep keep their test links');
+fetched=[];p=E.doGet({parameter:{game:'new-game',test:'1'}});
+ok(/NEW_GAME_PAGE/.test(p.html)&&fetched.some(u=>/\/main\/games\/new-game\/game\/index.html$/.test(u)),'?game=new-game&test=1 serves the new game from main');
+p=E.doGet({parameter:{game:'new-game'}});
+ok(/STUDIO68_PAGE/.test(p.html||''),'a game not on the live list yet falls back to Studio 68 on the student link');
+p=E.doGet({parameter:{game:'keep'}});ok(/could not load|HOLD_THE_KEEP_PAGE/.test(p.html)&&p.title!=='Pick a review game','?game=keep still routes to Hold the Keep');
+// bad list entries are dropped; a broken list falls back to the built-in two games
+const bad={games:[{id:'studio',name:'Studio 68',plainLink:true,path:'/games/studio-68/game/index.html',marker:'STUDIO68_PAGE',events:['']},{id:'evil',name:'x',path:'https://evil.example/x.html',marker:'EVIL_PAGE'},{id:'up',name:'x',path:'/games/../secrets.html',marker:'UP_PAGE'},{id:'pick',name:'x',path:'/games/a/b.html',marker:'PICK_PAGE'}]};
+E.UrlFetchApp.fetch=u=>/registry/.test(u)?{getResponseCode:()=>200,getContentText:()=>JSON.stringify(bad)}:{getResponseCode:()=>200,getContentText:()=>PAGE};
+p=E.doGet({parameter:{game:'pick'}});L=links(p.html);
+ok(L.d.querySelectorAll('a.game').length===1&&L.studio===URL,'entries with outside links, ".." paths or the name "pick" are dropped');
+E.UrlFetchApp.fetch=u=>/registry/.test(u)?{getResponseCode:()=>200,getContentText:()=>'{not json'}:{getResponseCode:()=>200,getContentText:()=>PAGE};
+p=E.doGet({parameter:{game:'pick'}});L=links(p.html);
+ok(L.d.querySelectorAll('a.game').length===2&&L.keep===URL+'?game=keep','a broken game list falls back to Studio 68 and Hold the Keep');

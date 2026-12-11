@@ -7,6 +7,10 @@
  *            Build 4.3: Hold the Keep runs from this web app (link + ?game=keep). Same sign-in, same
  *                       question sets, same Results tab (Event tag "Hold the Keep").
  *            Build 4.4: One student link for both games (?game=pick): a page with a button for each game.
+ *            Build 4.5: Review Game Hub. The game list lives in games/registry.json on GitHub (one entry per
+ *                       game), so a new game needs no Code.gs paste: ?game=ID, the picker and the teacher hub
+ *                       all read it. Teacher hub: Games tab (who plays what) and All-Time Results (every
+ *                       review combined or one review at a time, all dates).
  *            Build 3 added the teacher dashboard (web app link + ?teacher=1).
  *
  * Built from The Exiled Crown's reporting system (shared/reporting/exiled-crown-Code.gs.reference).
@@ -18,7 +22,7 @@
  * - Teacher menu "Studio 68": Set up tabs, Update reports, Make student report, backup codes, Radio on/off, New season
  */
 
-var GAME_VERSION = 'Build 4.4';
+var GAME_VERSION = 'Build 4.5';
 
 // The game page loads straight from GitHub, so new builds need no pasting.
 //   Student link:       .../exec          -> the "live" branch
@@ -28,6 +32,15 @@ var GITHUB_RAW = 'https://raw.githubusercontent.com/jimmaoscott-lang/classroom-g
 var PAGE_PATH = '/games/studio-68/game/index.html';
 var KEEP_PATH = '/games/hold-the-keep/game/index.html';   // Hold the Keep: web app link + ?game=keep
 var PICK_PATH = '/games/picker/index.html';               // Pick a game: web app link + ?game=pick
+var REGISTRY_PATH = '/games/registry.json';               // the list of games (one entry per game)
+
+// Used only if games/registry.json cannot be read. Keep in step with games/registry.json.
+var GAMES_DEFAULT = [
+  { id: 'studio', name: 'Studio 68', what: 'A 1960s TV game show. Answer questions to win the crowd.', plainLink: true,
+    path: '/games/studio-68/game/index.html', marker: 'STUDIO68_PAGE', events: ['', 'demo'], colors: ['#ff8c2a', '#e2408a'] },
+  { id: 'keep', name: 'Hold the Keep', what: 'A castle defense game. Answer questions to build walls and hire troops.',
+    path: '/games/hold-the-keep/game/index.html', marker: 'HOLD_THE_KEEP_PAGE', events: ['Hold the Keep'], colors: ['#4f6b3a', '#2c4a6e'] }
+];
 var LIVE_BRANCH = 'live';
 var TEST_BRANCH = 'main';
 
@@ -70,8 +83,13 @@ var SAMPLE_TAB = 'Sample Vietnam Era';
 function doGet(e) {
   var test = !!(e && e.parameter && String(e.parameter.test) === '1');
   if (e && e.parameter && String(e.parameter.teacher) === '1') return dashboardPage_(test);
-  if (e && e.parameter && String(e.parameter.game).toLowerCase() === 'keep') return keepPage_(test);
-  if (e && e.parameter && String(e.parameter.game).toLowerCase() === 'pick') return pickPage_(test);
+  var game = e && e.parameter && e.parameter.game ? String(e.parameter.game).trim().toLowerCase() : '';
+  if (game === 'pick') return pickPage_(test);
+  if (game === 'keep') return keepPage_(test);
+  if (game) {
+    var g = gameById_(readGames_(test ? TEST_BRANCH : LIVE_BRANCH), game);
+    if (g && !g.plainLink) return gamePage_(g, test);
+  }
   var html = fetchGameHtml_(test ? TEST_BRANCH : LIVE_BRANCH);
   var out = html ? HtmlService.createHtmlOutput(html) : HtmlService.createHtmlOutputFromFile('Index');
   return out
@@ -81,13 +99,78 @@ function doGet(e) {
 
 /** Hold the Keep: a second game that reads the same open sets and writes to the same Results tab. */
 function keepPage_(test) {
-  var html = fetchPage_(test ? TEST_BRANCH : LIVE_BRANCH, KEEP_PATH, 'HOLD_THE_KEEP_PAGE');
+  return gamePage_({ name: 'Hold the Keep', path: KEEP_PATH, marker: 'HOLD_THE_KEEP_PAGE' }, test);
+}
+
+/** Any game on the game list (web app link + ?game=ID). Same sign-in, same question sets, same Results tab. */
+function gamePage_(g, test) {
+  var html = fetchPage_(test ? TEST_BRANCH : LIVE_BRANCH, g.path, g.marker);
   var out = html ? HtmlService.createHtmlOutput(html) : HtmlService.createHtmlOutput(
     '<div style="font-family:Arial,sans-serif;max-width:520px;margin:60px auto;text-align:center;color:#222">' +
-    '<h2>Hold the Keep could not load.</h2><p>Wait a minute, then open the link again.</p></div>');
+    '<h2>' + escHtml_(g.name) + ' could not load.</h2><p>Wait a minute, then open the link again.</p></div>');
   return out
-    .setTitle('Hold the Keep')
+    .setTitle(g.name)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/* ---------- The game list (games/registry.json) ---------- */
+/** The games on a branch's list, checked. Falls back to GAMES_DEFAULT if the list cannot be read. */
+function readGames_(branch) {
+  var key = 'GAMES_' + branch, cache = null, text = '';
+  try { cache = CacheService.getScriptCache(); text = cache.get(key) || ''; } catch (err) { cache = null; }
+  if (!text) {
+    try {
+      var res = UrlFetchApp.fetch(GITHUB_RAW + branch + REGISTRY_PATH, { muteHttpExceptions: true });
+      if (res.getResponseCode() === 200) text = res.getContentText('UTF-8');
+    } catch (err2) { text = ''; }
+  }
+  var list = [];
+  try { list = cleanGames_(JSON.parse(text).games); } catch (err3) { list = []; }
+  if (!list.length) return cleanGames_(GAMES_DEFAULT);
+  if (cache) { try { cache.put(key, text, 300); } catch (err4) {} }
+  return list;
+}
+
+/** Keeps only well-formed entries. Studio 68 must be on the list (it is the plain link). */
+function cleanGames_(raw) {
+  var out = [], seen = {};
+  (Array.isArray(raw) ? raw : []).forEach(function (g) {
+    if (!g || typeof g !== 'object') return;
+    var id = String(g.id || '').trim().toLowerCase();
+    var path = String(g.path || '');
+    if (!/^[a-z0-9-]{2,30}$/.test(id) || id === 'pick' || seen[id]) return;
+    if (!/^\/games\/[a-z0-9-]+\/[a-z0-9\/._-]+\.html$/.test(path) || path.indexOf('..') >= 0) return;
+    var marker = String(g.marker || '');
+    if (!/^[A-Z0-9_]{4,40}$/.test(marker)) return;
+    var colors = (Array.isArray(g.colors) ? g.colors : []).filter(function (c) { return /^#[0-9a-fA-F]{6}$/.test(c); });
+    seen[id] = 1;
+    out.push({
+      id: id, name: String(g.name || id).slice(0, 40), what: String(g.what || '').slice(0, 140),
+      plainLink: g.plainLink === true, path: path, marker: marker,
+      events: (Array.isArray(g.events) ? g.events : []).map(function (t) { return String(t).trim().slice(0, 40); }),
+      colors: colors.length === 2 ? colors : ['#3d5a80', '#293241']
+    });
+  });
+  var plain = out.filter(function (g) { return g.plainLink; });
+  if (plain.length !== 1 || plain[0].path !== PAGE_PATH) return [];
+  return out;
+}
+
+function gameById_(games, id) {
+  return games.filter(function (g) { return g.id === id; })[0] || null;
+}
+
+/** A game's student link (test: the newest build on main). */
+function gameLink_(base, g, test) {
+  if (g.plainLink) return base + (test ? '?test=1' : '');
+  return base + '?game=' + g.id + (test ? '&test=1' : '');
+}
+
+/** Event tag (Results column L) -> game id. Tags not on any list show under their own name. */
+function eventGameMap_(games) {
+  var map = {};
+  games.forEach(function (g) { g.events.forEach(function (t) { var k = t.toLowerCase(); if (!(k in map)) map[k] = g.id; }); });
+  return map;
 }
 
 /** One link for both games: a page with a button for Studio 68 and a button for Hold the Keep. */
@@ -105,6 +188,16 @@ function pickPage_(test) {
     html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:60px auto;text-align:center;color:#222">' +
       '<h2>This page could not find the game links.</h2><p>Use the game link your teacher gave you.</p></div>';
   } else {
+    // Build 4.5: one button per game on the game list, between the GAMES markers in the picker page.
+    var a = html.indexOf('<!--GAMES-->'), b = html.indexOf('<!--/GAMES-->');
+    if (a >= 0 && b > a) {
+      var buttons = readGames_(test ? TEST_BRANCH : LIVE_BRANCH).map(function (g) {
+        return '<a class="game" id="' + g.id + '" href="' + escHtml_(gameLink_(url, g, test)) + '" style="background:linear-gradient(135deg,' +
+          g.colors[0] + ',' + g.colors[1] + ')"><span class="name">' + escHtml_(g.name) + '</span><span class="what">' + escHtml_(g.what) +
+          '</span><span class="go">Play ' + escHtml_(g.name) + '</span></a>';
+      }).join('\n  ');
+      html = html.slice(0, a + 12) + '\n  ' + buttons + '\n' + html.slice(b);
+    }
     html = html.split('__STUDIO_URL__').join(escHtml_(studio)).split('__KEEP_URL__').join(escHtml_(keep));
   }
   return HtmlService.createHtmlOutput(html)
@@ -1050,7 +1143,9 @@ function readResultsInDates_(dates) {
       teks: String(r[7] || '').split(',').map(function (c) { return c.trim(); }).filter(String),
       right: String(r[8]) === 'Right',
       accom: String(r[9] || '').split(',').map(function (a) { return a.trim(); }).filter(String),
-      guess: String(r[10]) === 'Yes'
+      guess: String(r[10]) === 'Yes',
+      set: String(r[3] || '').trim(),
+      event: String(r[11] || '').trim()
     });
   });
   return out;
@@ -1484,7 +1579,7 @@ function dashboardPage_(test) {
       '<p>Only teachers on this game\'s Teachers list can open the teacher dashboard.</p>' +
       '<p style="color:#666;font-size:14px">Signed in as: ' + (who ? escHtml_(who) : 'unknown (sign in to your school Google account)') + '</p>' +
       '<p>Students: use the game link your teacher gave you.</p></div>')
-      .setTitle("Studio '68 Teacher Dashboard");
+      .setTitle('Review Game Hub');
   }
   if (isOwner_()) rememberWebAppUrl_();
   var html = fetchPage_(test ? TEST_BRANCH : LIVE_BRANCH, DASH_PATH, 'STUDIO68_DASHBOARD');
@@ -1498,7 +1593,7 @@ function dashboardPage_(test) {
         '<p>Fix: in Apps Script, add an HTML file named Dashboard and paste in the Dashboard file from the setup steps. Then reload this page.</p></div>');
     }
   }
-  return out.setTitle("Studio '68 Teacher Dashboard").addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  return out.setTitle('Review Game Hub').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 /** Downloads a page from GitHub. Returns '' if anything goes wrong. */
@@ -1589,6 +1684,7 @@ function dashLoad() {
     sets: owner ? dashSetList_() : [],
     teks: dashTeksChoices_(),
     goals: goalsFor_(me),
+    games: hubGames_(owner),
     settings: owner ? { radio: radioOpen_(), start: iso(dates.start), end: iso(dates.end), label: dates.label }
       : { label: dates.label }
   };
@@ -1991,6 +2087,86 @@ function dashReports(teacherFilter) {
   goalRows.sort(function (a, b) { return byPeriod_(a.period, b.period) || a.name.localeCompare(b.name); });
 
   return { dates: dates.label, problem: dates.problem, filter: filter, overview: overview, teksPeriods: teksPeriods, teks: teks, goals: goalRows };
+}
+
+/* ---------- Review Game Hub (Build 4.5) ---------- */
+/** The games for the hub's Games and Links tabs. The owner also sees games that are on main but not live yet. */
+function hubGames_(owner) {
+  var live = readGames_(LIVE_BRANCH);
+  var out = live.map(function (g) { return { id: g.id, name: g.name, what: g.what, plainLink: g.plainLink, colors: g.colors, notLive: false }; });
+  if (owner) {
+    readGames_(TEST_BRANCH).forEach(function (g) {
+      if (!gameById_(live, g.id)) out.push({ id: g.id, name: g.name, what: g.what, plainLink: g.plainLink, colors: g.colors, notLive: true });
+    });
+  }
+  return out;
+}
+
+/** All-time results for the hub (every date, every review, every game), counted per student, review, game and day.
+ *  The page adds these up however the teacher filters them. Teachers get only their own students. */
+function dashHub() {
+  var me = requireStaff_();
+  var everyone = readRoster_();
+  var roster = rosterFor_(me, '');
+  var limited = me.role !== 'owner';   // the owner also sees answers from students not on the Roster
+  var games = readGames_(LIVE_BRANCH);
+  readGames_(TEST_BRANCH).forEach(function (g) { if (!gameById_(games, g.id)) games.push(g); });
+  var tagMap = eventGameMap_(games);
+  var gameList = games.map(function (g) { return { id: g.id, name: g.name }; });
+  var gameIdx = {};
+  gameList.forEach(function (g, i) { gameIdx[g.id] = i; });
+  function gameOf(tag) {
+    var id = tagMap[String(tag || '').toLowerCase()];
+    if (id) return gameIdx[id];
+    var key = 'tag:' + String(tag).toLowerCase();
+    if (!(key in gameIdx)) { gameIdx[key] = gameList.length; gameList.push({ id: key, name: String(tag) }); }
+    return gameIdx[key];
+  }
+
+  // Reviews: the Sets tab order first, then any older review names still in Results
+  var setNames = [], setIdx = {};
+  function setOf(name) {
+    name = String(name || '').trim() || '(no review name)';
+    if (!(name in setIdx)) { setIdx[name] = setNames.length; setNames.push(name); }
+    return setIdx[name];
+  }
+  var setsSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Sets');
+  if (setsSheet && setsSheet.getLastRow() > 1) {
+    setsSheet.getRange(2, 1, setsSheet.getLastRow() - 1, 3).getDisplayValues().forEach(function (r) {
+      if (r[1] !== '' || r[2] !== '') setOf(r[1] || r[2]);
+    });
+  }
+  var onSetsTab = setNames.length;
+
+  var students = [], stuIdx = {};
+  function stuOf(em, period) {
+    if (em in stuIdx) return stuIdx[em];
+    var s = roster[em];
+    stuIdx[em] = students.length;
+    students.push(s ? { email: em, name: s.name, teacher: s.teacher || '', period: String(s.period || ''), onRoster: true }
+      : { email: em, name: nameFromEmail_(em), teacher: '', period: String(period || ''), onRoster: false });
+    return stuIdx[em];
+  }
+  Object.keys(roster).sort().forEach(function (em) { stuOf(em); });
+
+  var cells = {}, rows = [];
+  readResultsInDates_({ start: null, end: null }).forEach(function (r) {
+    if (!roster[r.email] && (limited || everyone[r.email])) return;
+    var key = [stuOf(r.email, r.period), setOf(r.set), gameOf(r.event), r.day].join('|');
+    var c = cells[key];
+    if (!c) { c = cells[key] = [stuIdx[r.email], setIdx[String(r.set || '').trim() || '(no review name)'], gameOf(r.event), r.day, 0, 0, 0, 0]; rows.push(c); }
+    c[4]++;
+    if (r.guess) c[7]++; else { c[5]++; if (r.right) c[6]++; }
+  });
+  // older review names (renamed or deleted sets) after the Sets tab ones, A to Z
+  var extra = setNames.slice(onSetsTab).sort(byPeriod_);
+  var order = setNames.slice(0, onSetsTab).concat(extra), remap = {};
+  order.forEach(function (n, i) { remap[setIdx[n]] = i; });
+  rows.forEach(function (c) { c[1] = remap[c[1]]; });
+
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  return { ok: true, games: gameList, sets: order, oldSets: extra.length, students: students, rows: rows,
+    made: Utilities.formatDate(new Date(), tz, 'M/d/yyyy') };
 }
 
 /** First-day vs latest-day % correct for one TEKS (guesses left out). */

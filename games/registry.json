@@ -1,0 +1,24 @@
+{
+  "about": "Every review game that runs from the Studio 68 web app. One entry per game. The picker page, the teacher hub (Games tab, All-Time Results, Links) and the web app link (?game=ID) all read this list. See games/README-adding-a-game.md.",
+  "games": [
+    {
+      "id": "studio",
+      "name": "Studio 68",
+      "what": "A 1960s TV game show. Answer questions to win the crowd.",
+      "plainLink": true,
+      "path": "/games/studio-68/game/index.html",
+      "marker": "STUDIO68_PAGE",
+      "events": ["", "demo"],
+      "colors": ["#ff8c2a", "#e2408a"]
+    },
+    {
+      "id": "keep",
+      "name": "Hold the Keep",
+      "what": "A castle defense game. Answer questions to build walls and hire troops.",
+      "path": "/games/hold-the-keep/game/index.html",
+      "marker": "HOLD_THE_KEEP_PAGE",
+      "events": ["Hold the Keep"],
+      "colors": ["#4f6b3a", "#2c4a6e"]
+    }
+  ]
+}
