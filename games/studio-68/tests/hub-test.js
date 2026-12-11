@@ -49,7 +49,7 @@ function open(who,opts){
  const errs=[];const vc=new VirtualConsole();vc.on('jsdomError',e=>errs.push(String(e.message||e)));
  const dom=new JSDOM(PAGE,{runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
   function runner(s,f){return new Proxy({},{get(_,k){if(k==='withSuccessHandler')return x=>runner(x,f);if(k==='withFailureHandler')return x=>runner(s,x);
-   return(...a)=>{setTimeout(()=>{E.email=who;let r;try{if(opts.old&&k==='dashHub')throw new Error('Script function not found: dashHub');r=JSON.parse(JSON.stringify(E[k](...JSON.parse(JSON.stringify(a)))??null));}catch(e){f&&f(e);return;}s&&s(r);},5);};}});}
+   return(...a)=>{setTimeout(()=>{E.email=who;let r;try{if(opts.old&&k==='dashHub')throw new Error('Script function not found: dashHub');if(opts.apply&&k==='dashHub')throw new TypeError("Cannot read properties of undefined (reading 'apply')");r=JSON.parse(JSON.stringify(E[k](...JSON.parse(JSON.stringify(a)))??null));if(opts.v44&&k==='dashLoad'&&r)r.version='Build 4.4';}catch(e){f&&f(e);return;}s&&s(r);},5);};}});}
   w.google={script:{run:runner(null,null)}};w.print=()=>{};w.scrollTo=()=>{};
  }});
  return {w:dom.window,d:dom.window.document,errs};
@@ -121,4 +121,15 @@ const rowsOf=(d,root)=>[...d.querySelectorAll(root+' table.hubTable tbody tr')].
  ok(/needs Code.gs Build 4.5/.test(txt(d,'#hubGamesBody'))&&d.querySelectorAll('#hubGamesBody .gameCard').length===2,'older Code.gs: Games tab says to paste Build 4.5 and still shows the games');
  d.querySelector('[data-tab=roster]').click();await sleep(30);ok(d.querySelectorAll('#rosterTable tbody tr').length===4,'older Code.gs: Roster still works');
  ok(errs.length===0,'no page errors (older Code.gs) '+JSON.stringify(errs));w.close();
+
+ // Code.gs Build 4.4 still deployed (page from main is newer): says to paste 4.5, never shows the raw error
+ ({w,d,errs}=open('owner@x',{v44:true,apply:true}));await sleep(400);
+ ok(/needs Code.gs Build 4.5/.test(txt(d,'#hubGamesBody'))&&!/apply/.test(txt(d,'#hubGamesBody')),'Build 4.4 deployed: Games tab says to paste Build 4.5');
+ ok(/needs Code.gs Build 4.5/.test(txt(d,'#hubResultsBody')),'Build 4.4 deployed: All-Time Results says the same');
+ ok(errs.length===0,'no page errors (Build 4.4) '+JSON.stringify(errs));w.close();
+
+ // the Apps Script "reading 'apply'" error alone also counts as an old Code.gs
+ ({w,d,errs}=open('owner@x',{apply:true}));await sleep(400);
+ ok(/needs Code.gs Build 4.5/.test(txt(d,'#hubGamesBody')),"missing dashHub error (reading 'apply') reads as old Code.gs");
+ w.close();
 })();

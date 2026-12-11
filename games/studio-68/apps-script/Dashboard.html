@@ -1199,15 +1199,26 @@ function pctOf(a) { return a.scored ? Math.round(100 * a.correct / a.scored) : n
 function loadHub(force) {
   if (HUB && !force) { renderHub(); return Promise.resolve(); }
   ['hubGamesBody', 'hubResultsBody'].forEach(function (id) { $(id).innerHTML = '<div class="panel"><p class="sub">Loading every answer from the Sheet...</p></div>'; });
-  return call('dashHub').then(function (h) {
+  var tooOld = hubServerTooOld();
+  var p = tooOld ? Promise.reject(new Error('dashHub not found')) : call('dashHub');
+  return p.then(function (h) {
     HUB = prepHub(h); renderHub(); if (force) toast('Refreshed');
   }).catch(function (e) {
     var m = e && e.message ? e.message : String(e);
-    var old = /dashHub|not found|unknown|not a function/i.test(m);
+    var old = tooOld || /dashHub|not found|unknown|not a function|reading 'apply'/i.test(m);
     var html = '<div class="panel"><div class="empty"><b>' + (old ? 'This part needs Code.gs Build 4.5.' : 'The hub could not read the Results tab.') + '</b>' +
       (old ? (isOwner() ? 'Paste the newest Code.gs and deploy a new version (User Guide > Updating Code.gs later). Everything else on this page still works.' : 'Ask Mr. Scott to update the game. Everything else on this page still works.') : esc(m)) + '</div></div>';
     $('hubGamesBody').innerHTML = gamesCardsOnly() + html; $('hubResultsBody').innerHTML = html;
   });
+}
+
+/** True when the Code.gs that answered dashLoad is older than Build 4.5 (it has no dashHub). */
+function hubServerTooOld() {
+  var v = (typeof D !== 'undefined' && D && D.version) ? String(D.version) : '';
+  var n = v.match(/Build\s+(\d+)(?:\.(\d+))?/i);
+  if (!n) return false;
+  var major = +n[1], minor = n[2] ? +n[2] : 0;
+  return major < 4 || (major === 4 && minor < 5);
 }
 
 /** Adds class labels and a few lookups to what dashHub sent. */
