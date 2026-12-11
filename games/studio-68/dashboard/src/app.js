@@ -652,12 +652,15 @@ function renderLinks() {
   if (!isOwner()) {
     $('linksBody').innerHTML =
       '<div class="panel"><h2>Student link</h2><p class="sub">Give this link to your students. Post it in Google Classroom, put it on a Google Site, or share it any other way. Students sign in with their school Google account and pick you as their teacher the first time.</p>' + linkBox('lStudent', u, 'Student link') + '</div>' +
+      '<div class="panel"><h2>Hold the Keep link</h2><p class="sub">The castle game. It uses the same question sets you turn on here, and its answers go into the same reports. Students pick a review, then play.</p>' + linkBox('lKeep', u + '?game=keep', 'Hold the Keep link') + '</div>' +
       '<div class="panel"><h2>This dashboard</h2><p class="sub">Bookmark this so you can come back. It shows only your students.</p>' + linkBox('lDash', u + '?teacher=1', 'Dashboard link') + '</div>';
     return;
   }
   $('linksBody').innerHTML =
     '<div class="panel"><h2>Student link</h2><p class="sub">Give this link to students. Post it in Google Classroom, put it on a Google Site, or share it any other way. Students sign in with their school Google account.</p>' + linkBox('lStudent', u, 'Student link') + '</div>' +
+    '<div class="panel"><h2>Hold the Keep link</h2><p class="sub">The castle game. It uses the same question sets you turn on here, and its answers go into the same reports. Students pick a review, then play.</p>' + linkBox('lKeep', u + '?game=keep', 'Hold the Keep link') + '</div>' +
     '<div class="panel"><h2>Test link (only for you)</h2><p class="sub">Opens the newest version of the game so you can try changes before students see them. Do not give this link to students.</p>' + linkBox('lTest', u + '?test=1', 'Test link') + '</div>' +
+    '<div class="panel"><h2>Hold the Keep test link (only for you)</h2><p class="sub">Opens the newest Hold the Keep build.</p>' + linkBox('lKeepTest', u + '?game=keep&test=1', 'Hold the Keep test link') + '</div>' +
     '<div class="panel"><h2>Dashboard link (for you and the teachers)</h2><p class="sub">Bookmark this so you can come back. Send it to the teachers on the Teachers tab: they sign in with their school account and see only their own students. Anyone else sees "This page is for the teacher only."</p>' + linkBox('lDash', u + '?teacher=1', 'Dashboard link') + '</div>' +
     '<div class="panel"><h3>Link looks wrong?</h3><p class="sub">If a link above does not open the game, paste the Web app URL from Apps Script (Deploy > Manage deployments) here.</p>' + fixLink() + '</div>';
 }
