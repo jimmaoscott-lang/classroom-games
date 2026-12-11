@@ -6,6 +6,7 @@
  *            Build 4.2: Studio 68 > Add demo data / Remove demo data (fake students for showing reports).
  *            Build 4.3: Hold the Keep runs from this web app (link + ?game=keep). Same sign-in, same
  *                       question sets, same Results tab (Event tag "Hold the Keep").
+ *            Build 4.4: One student link for both games (?game=pick): a page with a button for each game.
  *            Build 3 added the teacher dashboard (web app link + ?teacher=1).
  *
  * Built from The Exiled Crown's reporting system (shared/reporting/exiled-crown-Code.gs.reference).
@@ -17,7 +18,7 @@
  * - Teacher menu "Studio 68": Set up tabs, Update reports, Make student report, backup codes, Radio on/off, New season
  */
 
-var GAME_VERSION = 'Build 4.3';
+var GAME_VERSION = 'Build 4.4';
 
 // The game page loads straight from GitHub, so new builds need no pasting.
 //   Student link:       .../exec          -> the "live" branch
@@ -26,6 +27,7 @@ var GAME_VERSION = 'Build 4.3';
 var GITHUB_RAW = 'https://raw.githubusercontent.com/jimmaoscott-lang/classroom-games/';
 var PAGE_PATH = '/games/studio-68/game/index.html';
 var KEEP_PATH = '/games/hold-the-keep/game/index.html';   // Hold the Keep: web app link + ?game=keep
+var PICK_PATH = '/games/picker/index.html';               // Pick a game: web app link + ?game=pick
 var LIVE_BRANCH = 'live';
 var TEST_BRANCH = 'main';
 
@@ -69,6 +71,7 @@ function doGet(e) {
   var test = !!(e && e.parameter && String(e.parameter.test) === '1');
   if (e && e.parameter && String(e.parameter.teacher) === '1') return dashboardPage_(test);
   if (e && e.parameter && String(e.parameter.game).toLowerCase() === 'keep') return keepPage_(test);
+  if (e && e.parameter && String(e.parameter.game).toLowerCase() === 'pick') return pickPage_(test);
   var html = fetchGameHtml_(test ? TEST_BRANCH : LIVE_BRANCH);
   var out = html ? HtmlService.createHtmlOutput(html) : HtmlService.createHtmlOutputFromFile('Index');
   return out
@@ -84,6 +87,28 @@ function keepPage_(test) {
     '<h2>Hold the Keep could not load.</h2><p>Wait a minute, then open the link again.</p></div>');
   return out
     .setTitle('Hold the Keep')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/** One link for both games: a page with a button for Studio 68 and a button for Hold the Keep. */
+function pickPage_(test) {
+  var url = webAppUrl_();
+  var studio = url + (test ? '?test=1' : '');
+  var keep = url + '?game=keep' + (test ? '&test=1' : '');
+  var html = fetchPage_(test ? TEST_BRANCH : LIVE_BRANCH, PICK_PATH, 'GAME_PICKER_PAGE');
+  if (!html) {
+    html = '<!DOCTYPE html><html><head><base target="_top"></head><body style="font-family:Arial,sans-serif;max-width:520px;margin:60px auto;text-align:center;color:#222">' +
+      '<h2>Pick a review game</h2><p><a id="studio" href="__STUDIO_URL__" style="font-size:22px">Play Studio 68</a></p>' +
+      '<p><a id="keep" href="__KEEP_URL__" style="font-size:22px">Play Hold the Keep</a></p></body></html>';
+  }
+  if (!url) {
+    html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:60px auto;text-align:center;color:#222">' +
+      '<h2>This page could not find the game links.</h2><p>Use the game link your teacher gave you.</p></div>';
+  } else {
+    html = html.split('__STUDIO_URL__').join(escHtml_(studio)).split('__KEEP_URL__').join(escHtml_(keep));
+  }
+  return HtmlService.createHtmlOutput(html)
+    .setTitle('Pick a review game')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

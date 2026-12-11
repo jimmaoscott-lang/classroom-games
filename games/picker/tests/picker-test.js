@@ -1,0 +1,31 @@
+// One link for both games: Code.gs serves the picker for ?game=pick, and its two buttons open
+// Studio 68 and Hold the Keep on the same web app (test buttons keep &test=1). Needs jsdom.
+const {JSDOM}=require(process.env.JSDOM||'jsdom');const fs=require('fs'),path=require('path');
+const {makeEnv}=require('../../studio-68/tests/gasmock');
+const CODE=path.join(__dirname,'../../studio-68/apps-script/Code.gs');
+const PAGE=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1;};
+const URL='https://script.google.com/a/macros/school.example/s/ABC123/exec';
+const E=makeEnv({code:CODE,email:'teacher@x',owner:'teacher@x',editors:['teacher@x']});
+E.setupTabs();
+E.PropertiesService.getScriptProperties().setProperty('WEB_APP_URL',URL);
+let fetched=[];E.UrlFetchApp.fetch=u=>{fetched.push(u);return {getResponseCode:()=>200,getContentText:()=>/picker/.test(u)?PAGE:'<html>'};};
+E.email='pat.sample@x';
+const links=html=>{const d=new JSDOM(html).window.document;return {studio:d.querySelector('#studio')&&d.querySelector('#studio').getAttribute('href'),keep:d.querySelector('#keep')&&d.querySelector('#keep').getAttribute('href'),base:(d.querySelector('base')||{}).target,d};};
+let p=E.doGet({parameter:{game:'pick'}});let L=links(p.html);
+ok(/GAME_PICKER_PAGE/.test(p.html)&&/\/live\/games\/picker\/index.html$/.test(fetched[0]),'?game=pick serves the picker from the live branch');
+ok(L.studio===URL,'Studio 68 button opens the student link: '+L.studio);
+ok(L.keep===URL+'?game=keep','Hold the Keep button opens ?game=keep: '+L.keep);
+ok(L.base==='_top','buttons open in the whole window');
+ok(!/__STUDIO_URL__|__KEEP_URL__/.test(p.html),'no placeholders left');
+ok(L.d.querySelectorAll('a').length===2&&L.d.body.textContent.split(/\s+/).filter(Boolean).length<60,'two buttons, short text');
+fetched=[];p=E.doGet({parameter:{game:'pick',test:'1'}});L=links(p.html);
+ok(/\/main\/games\/picker/.test(fetched[0])&&L.studio===URL+'?test=1'&&L.keep===URL+'?game=keep&test=1','test picker uses main and both buttons keep the test link');
+E.UrlFetchApp.fetch=()=>({getResponseCode:()=>404,getContentText:()=>''});
+p=E.doGet({parameter:{game:'pick'}});L=links(p.html);
+ok(L.studio===URL&&L.keep===URL+'?game=keep','if GitHub cannot be reached, a plain picker still works');
+E.UrlFetchApp.fetch=u=>({getResponseCode:()=>200,getContentText:()=>'<!-- STUDIO68_PAGE --><html></html>'});
+p=E.doGet({parameter:{}});ok(!/GAME_PICKER_PAGE/.test(p.html||'')&&p.title!=='Pick a review game','plain student link still opens Studio 68');
+p=E.doGet({parameter:{teacher:'1'}});ok(!/GAME_PICKER_PAGE/.test(p.html||''),'?teacher=1 still opens the dashboard');
+const dash=fs.readFileSync(path.join(__dirname,'../../studio-68/dashboard/index.html'),'utf8');
+ok(/lPick'.*\?game=pick'/.test(dash)&&/lPickTest'.*\?game=pick&test=1'/.test(dash),'dashboard Links tab shows the one link and its test link');
