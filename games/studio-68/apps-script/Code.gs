@@ -4,6 +4,8 @@
  *                      teacher sign-in picker, Radio by teacher + period, dashboard roles)
  *            Build 4.1: Settings > Game link (the menu and Links tab showed an old link).
  *            Build 4.2: Studio 68 > Add demo data / Remove demo data (fake students for showing reports).
+ *            Build 4.3: Hold the Keep runs from this web app (link + ?game=keep). Same sign-in, same
+ *                       question sets, same Results tab (Event tag "Hold the Keep").
  *            Build 3 added the teacher dashboard (web app link + ?teacher=1).
  *
  * Built from The Exiled Crown's reporting system (shared/reporting/exiled-crown-Code.gs.reference).
@@ -15,7 +17,7 @@
  * - Teacher menu "Studio 68": Set up tabs, Update reports, Make student report, backup codes, Radio on/off, New season
  */
 
-var GAME_VERSION = 'Build 4.2';
+var GAME_VERSION = 'Build 4.3';
 
 // The game page loads straight from GitHub, so new builds need no pasting.
 //   Student link:       .../exec          -> the "live" branch
@@ -23,6 +25,7 @@ var GAME_VERSION = 'Build 4.2';
 // If GitHub cannot be reached, the small Index file saved in this Apps Script project is shown.
 var GITHUB_RAW = 'https://raw.githubusercontent.com/jimmaoscott-lang/classroom-games/';
 var PAGE_PATH = '/games/studio-68/game/index.html';
+var KEEP_PATH = '/games/hold-the-keep/game/index.html';   // Hold the Keep: web app link + ?game=keep
 var LIVE_BRANCH = 'live';
 var TEST_BRANCH = 'main';
 
@@ -65,10 +68,22 @@ var SAMPLE_TAB = 'Sample Vietnam Era';
 function doGet(e) {
   var test = !!(e && e.parameter && String(e.parameter.test) === '1');
   if (e && e.parameter && String(e.parameter.teacher) === '1') return dashboardPage_(test);
+  if (e && e.parameter && String(e.parameter.game).toLowerCase() === 'keep') return keepPage_(test);
   var html = fetchGameHtml_(test ? TEST_BRANCH : LIVE_BRANCH);
   var out = html ? HtmlService.createHtmlOutput(html) : HtmlService.createHtmlOutputFromFile('Index');
   return out
     .setTitle("Studio '68")
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/** Hold the Keep: a second game that reads the same open sets and writes to the same Results tab. */
+function keepPage_(test) {
+  var html = fetchPage_(test ? TEST_BRANCH : LIVE_BRANCH, KEEP_PATH, 'HOLD_THE_KEEP_PAGE');
+  var out = html ? HtmlService.createHtmlOutput(html) : HtmlService.createHtmlOutput(
+    '<div style="font-family:Arial,sans-serif;max-width:520px;margin:60px auto;text-align:center;color:#222">' +
+    '<h2>Hold the Keep could not load.</h2><p>Wait a minute, then open the link again.</p></div>');
+  return out
+    .setTitle('Hold the Keep')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
